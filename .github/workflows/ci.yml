@@ -12,7 +12,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Runner: CI_RUNNER (an org Actions variable, scoped to the repositories that use it) names
+    # the org's self-hosted runner label; unset for this repository, GitHub-hosted. Fork and
+    # Dependabot PRs always run on GitHub-hosted runners.
+    runs-on: ${{ github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && vars.CI_RUNNER || 'ubuntu-latest' }}
     # `id-token: write` is needed by the Codecov upload step (OIDC auth).
     # `contents: read` re-stated because declaring permissions at the job
     # level replaces, and does not merge with, the defaults. release.yml
@@ -122,7 +125,10 @@ jobs:
           bin/console debug:router error_not_found
 
   integration:
-    runs-on: ubuntu-latest
+    # Runner: CI_RUNNER (an org Actions variable, scoped to the repositories that use it) names
+    # the org's self-hosted runner label; unset for this repository, GitHub-hosted. Fork and
+    # Dependabot PRs always run on GitHub-hosted runners.
+    runs-on: ${{ github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && vars.CI_RUNNER || 'ubuntu-latest' }}
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     steps:
       - name: Check for the sandbox API key
