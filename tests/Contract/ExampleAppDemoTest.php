@@ -60,6 +60,50 @@ final class ExampleAppDemoTest extends TestCase
         self::assertEquals($input, json_decode($call['requests'][0]['body'], true));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function downloadNames(): iterable
+    {
+        yield 'pdf, default template' => ['/render/pdf', 'welcome.pdf'];
+        yield 'pdf, other template' => ['/render/pdf?template=invoice', 'invoice.pdf'];
+        yield 'stream, default template' => ['/render/stream', 'welcome-streamed.pdf'];
+        yield 'stream, other template' => ['/render/stream?template=invoice', 'invoice-streamed.pdf'];
+    }
+
+    #[DataProvider('downloadNames')]
+    public function testTheDownloadIsNamedAfterTheTemplate(string $uri, string $filename): void
+    {
+        $call = $this->call('GET', $uri, self::renderResponses());
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringContainsString('filename='.$filename, (string) $call['response']->headers->get('Content-Disposition'));
+    }
+
+    public function testRenderFileSendsTheQueryAsTheSdkInput(): void
+    {
+        $dir = __DIR__.'/../../example-app/var/poli-page';
+        $existed = is_dir($dir);
+        $file = $dir.'/welcome.pdf';
+        self::assertFileDoesNotExist($file, 'example-app/var holds a file of an earlier run');
+        try {
+            $call = $this->call('POST', '/render/file?name=Ada', self::renderResponses());
+
+            self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+            self::assertSame(8, json_decode($call['body'], true)['sizeBytes'] ?? null, $call['body']);
+            self::assertEquals(
+                ['project' => 'getting-started', 'template' => 'welcome', 'data' => ['name' => 'Ada']],
+                json_decode($call['requests'][0]['body'], true),
+            );
+        } finally {
+            @unlink($file);
+            if (!$existed) {
+                @rmdir($dir);
+                @rmdir(\dirname($dir));
+            }
+        }
+    }
+
     public function testUnknownTemplateAnswersTheTemplateNotFoundPayload(): void
     {
         $call = $this->call('GET', '/render/pdf?template=does-not-exist', [
@@ -80,6 +124,7 @@ final class ExampleAppDemoTest extends TestCase
         yield 'width and format' => ['?width=600&format=webp', ['width' => 600, 'format' => 'webp']];
         yield 'lowest width' => ['?width=64&format=png', ['width' => 64, 'format' => 'png']];
         yield 'highest width' => ['?width=1200&format=jpeg', ['width' => 1200, 'format' => 'jpeg']];
+        yield 'empty parameters keep the defaults' => ['?width=&format=', ['width' => 240]];
     }
 
     /**
@@ -105,7 +150,6 @@ final class ExampleAppDemoTest extends TestCase
         yield 'width below 64' => ['?width=63'];
         yield 'width above 1200' => ['?width=1201'];
         yield 'width not a number' => ['?width=wide'];
-        yield 'empty width' => ['?width='];
         yield 'unknown format' => ['?format=gif'];
     }
 
@@ -116,7 +160,8 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(400, $call['response']->getStatusCode(), $call['body']);
         self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
-        self::assertIsString(json_decode($call['body'], true)['detail'] ?? null, $call['body']);
+        self::assertIsString(json_decode($call['body'], true)['message'] ?? null, $call['body']);
+        self::assertSame('BAD_REQUEST', json_decode($call['body'], true)['code'] ?? null, $call['body']);
         self::assertSame([], $call['requests']);
     }
 

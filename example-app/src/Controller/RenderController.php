@@ -34,9 +34,10 @@ final class RenderController
     #[Route('/render/pdf', name: 'render_pdf', methods: ['GET'])]
     public function pdf(Request $request): Response
     {
-        $pdf = $this->poliPage->render->pdf($this->input($request));
+        $input = $this->input($request);
+        $pdf = $this->poliPage->render->pdf($input);
 
-        return $this->factory->bytes($pdf, 'welcome.pdf');
+        return $this->factory->bytes($pdf, $input->template.'.pdf');
     }
 
     /**
@@ -45,9 +46,10 @@ final class RenderController
     #[Route('/render/stream', name: 'render_stream', methods: ['GET'])]
     public function stream(Request $request): Response
     {
-        $stream = $this->poliPage->render->pdfStream($this->input($request));
+        $input = $this->input($request);
+        $stream = $this->poliPage->render->pdfStream($input);
 
-        return $this->factory->stream($stream, 'welcome-streamed.pdf');
+        return $this->factory->stream($stream, $input->template.'-streamed.pdf');
     }
 
     /**

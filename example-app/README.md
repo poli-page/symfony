@@ -44,7 +44,7 @@ If you'd rather drive the routes manually (curl, scripts, integration tests), th
 | 8. `documents->delete(id)` | `DELETE /documents/{id}` | Soft-delete, `204 No Content`. |
 | 9. Error handling | `GET /errors/not-found` | Renders `getting-started` / `does-not-exist`. The bundle's exception listener answers `404` with the error's `toPayload()` body: `code` (`TEMPLATE_NOT_FOUND`), `message`, `status` and `requestId`. |
 
-The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`); a value out of range answers `400` with a JSON body.
+The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`), an empty value meaning the default; a value out of range answers `400` with a JSON body (`code`, `message`, `status`, like the other errors). The PDF routes name the download after the template (`<template>.pdf`).
 
 ## Commands
 
