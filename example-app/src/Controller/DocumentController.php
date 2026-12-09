@@ -9,6 +9,7 @@ use PoliPage\RenderInput;
 use PoliPage\Symfony\Http\PoliPageResponseFactory;
 use PoliPage\ThumbnailOptions;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
@@ -17,6 +18,12 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final class DocumentController
 {
+    private const MIN_WIDTH = 64;
+
+    private const MAX_WIDTH = 1200;
+
+    private const FORMATS = ['png', 'jpeg', 'webp'];
+
     public function __construct(
         private readonly PoliPage $poliPage,
         private readonly PoliPageResponseFactory $factory,
@@ -35,12 +42,23 @@ final class DocumentController
     }
 
     /**
-     * Demo step 6: documents->thumbnails(id, opts).
+     * Demo step 6: documents->thumbnails(id, opts). The query's `width`
+     * (64 to 1200, default 240) and `format` (png, jpeg or webp, default: the
+     * API's) are passed on; a value out of range answers 400.
      */
     #[Route('/documents/{id}/thumbnails', name: 'document_thumbnails', methods: ['GET'])]
-    public function thumbnails(string $id): JsonResponse
+    public function thumbnails(string $id, Request $request): JsonResponse
     {
-        $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: 240));
+        $width = $request->query->has('width') ? filter_var($request->query->getString('width'), \FILTER_VALIDATE_INT) : 240;
+        if (!\is_int($width) || $width < self::MIN_WIDTH || $width > self::MAX_WIDTH) {
+            return $this->badRequest(\sprintf('width must be an integer from %d to %d', self::MIN_WIDTH, self::MAX_WIDTH));
+        }
+        $format = $request->query->has('format') ? $request->query->getString('format') : null;
+        if (null !== $format && !\in_array($format, self::FORMATS, true)) {
+            return $this->badRequest('format must be one of: '.implode(', ', self::FORMATS));
+        }
+
+        $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));
 
         return new JsonResponse([
             'count' => \count($thumbnails),
@@ -92,5 +110,10 @@ final class DocumentController
         ));
 
         return $this->factory->bytes($pdf, 'does-not-exist.pdf');
+    }
+
+    private function badRequest(string $message): JsonResponse
+    {
+        return new JsonResponse(['error' => 'BAD_REQUEST', 'detail' => $message], Response::HTTP_BAD_REQUEST);
     }
 }

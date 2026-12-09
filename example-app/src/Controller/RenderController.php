@@ -9,6 +9,7 @@ use PoliPage\RenderInput;
 use PoliPage\Symfony\Http\PoliPageResponseFactory;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,13 +32,9 @@ final class RenderController
      * Demo step 1: render->pdf() — fetch PDF bytes into memory.
      */
     #[Route('/render/pdf', name: 'render_pdf', methods: ['GET'])]
-    public function pdf(): Response
+    public function pdf(Request $request): Response
     {
-        $pdf = $this->poliPage->render->pdf(new RenderInput(
-            project: 'getting-started',
-            template: 'welcome',
-            data: ['name' => 'Symfony'],
-        ));
+        $pdf = $this->poliPage->render->pdf($this->input($request));
 
         return $this->factory->bytes($pdf, 'welcome.pdf');
     }
@@ -46,13 +43,9 @@ final class RenderController
      * Demo step 2: render->pdfStream() — get a PSR-7 stream of PDF bytes.
      */
     #[Route('/render/stream', name: 'render_stream', methods: ['GET'])]
-    public function stream(): Response
+    public function stream(Request $request): Response
     {
-        $stream = $this->poliPage->render->pdfStream(new RenderInput(
-            project: 'getting-started',
-            template: 'welcome',
-            data: ['name' => 'Symfony streamed'],
-        ));
+        $stream = $this->poliPage->render->pdfStream($this->input($request));
 
         return $this->factory->stream($stream, 'welcome-streamed.pdf');
     }
@@ -61,18 +54,14 @@ final class RenderController
      * Demo step 3: renderToFile() — stream the PDF straight to disk, memory-bounded.
      */
     #[Route('/render/file', name: 'render_file', methods: ['POST'])]
-    public function renderFile(): JsonResponse
+    public function renderFile(Request $request): JsonResponse
     {
         $output = $this->projectDir.'/var/poli-page/welcome.pdf';
         if (!is_dir(\dirname($output))) {
             mkdir(\dirname($output), 0o775, true);
         }
 
-        renderToFile($this->poliPage, new RenderInput(
-            project: 'getting-started',
-            template: 'welcome',
-            data: ['name' => 'renderToFile demo'],
-        ), $output);
+        renderToFile($this->poliPage, $this->input($request), $output);
 
         return new JsonResponse([
             'path' => $output,
@@ -84,13 +73,9 @@ final class RenderController
      * Demo step 4: render->document() — store the document, return descriptor as JSON.
      */
     #[Route('/documents', name: 'document_create', methods: ['POST'])]
-    public function createDocument(): JsonResponse
+    public function createDocument(Request $request): JsonResponse
     {
-        $descriptor = $this->poliPage->render->document(new RenderInput(
-            project: 'getting-started',
-            template: 'welcome',
-            data: ['name' => 'Stored doc'],
-        ));
+        $descriptor = $this->poliPage->render->document($this->input($request));
 
         return new JsonResponse([
             'documentId' => $descriptor->documentId,
@@ -100,5 +85,25 @@ final class RenderController
             'expiresAt' => $descriptor->expiresAt,
             'presignedPdfUrl' => $descriptor->presignedPdfUrl,
         ]);
+    }
+
+    /**
+     * The demo's input: the query's `project`, `template` and `name` (the
+     * `data.name` field), each defaulting when absent or empty.
+     */
+    private function input(Request $request): RenderInput
+    {
+        return new RenderInput(
+            project: self::param($request, 'project', 'getting-started'),
+            template: self::param($request, 'template', 'welcome'),
+            data: ['name' => self::param($request, 'name', 'SDK Demo')],
+        );
+    }
+
+    private static function param(Request $request, string $key, string $default): string
+    {
+        $value = $request->query->getString($key);
+
+        return '' === $value ? $default : $value;
     }
 }

@@ -128,7 +128,7 @@ function answer($socket, int $status, array $headers, string $body): void
 /**
  * Removes the first complete request from a connection buffer.
  *
- * @return array{method: string, target: string, headers: array<string, string>}|null
+ * @return array{method: string, target: string, headers: array<string, string>, body: string}|null
  */
 function takeRequest(string &$buffer): ?array
 {
@@ -149,9 +149,10 @@ function takeRequest(string &$buffer): ?array
     if (strlen($buffer) < $headerEnd + 4 + $length) {
         return null;
     }
+    $body = substr($buffer, $headerEnd + 4, $length);
     $buffer = substr($buffer, $headerEnd + 4 + $length);
 
-    return ['method' => $requestLine[0], 'target' => $requestLine[1] ?? '', 'headers' => $headers];
+    return ['method' => $requestLine[0], 'target' => $requestLine[1] ?? '', 'headers' => $headers, 'body' => $body];
 }
 
 $steps = readSteps($argv[1] ?? '');
@@ -167,7 +168,7 @@ fflush(\STDOUT);
 
 /** @var array<int, array{socket: resource, buffer: string, hung: bool}> $connections */
 $connections = [];
-/** @var list<array{method: string, target: string, authorization: string|null, idempotencyKey: string|null}> $requests */
+/** @var list<array{method: string, target: string, authorization: string|null, idempotencyKey: string|null, body: string}> $requests */
 $requests = [];
 /** @var list<string> $problems */
 $problems = [];
@@ -232,6 +233,7 @@ while (microtime(true) < $deadline) {
             'target' => $request['target'],
             'authorization' => $request['headers']['authorization'] ?? null,
             'idempotencyKey' => $request['headers']['idempotency-key'] ?? null,
+            'body' => $request['body'],
         ];
         $step = $steps[count($requests) - 1] ?? null;
         if (null === $step) {

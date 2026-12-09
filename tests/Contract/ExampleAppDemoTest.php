@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PoliPage\Symfony\Tests\Contract;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * The demo routes of the example app take their input from the query: the
+ * render routes read `project`, `template` and `name`, the thumbnails route
+ * reads `width` and `format`. Each case runs the app through the framework's
+ * KernelBrowser against a local mock API (see ImplContractTest) and reads the
+ * body the SDK sent to it.
+ */
+final class ExampleAppDemoTest extends TestCase
+{
+    use BootsExampleApp;
+    use RestoresGlobalHandlers;
+
+    private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
+
+    private const DEFAULT_INPUT = ['project' => 'getting-started', 'template' => 'welcome', 'data' => ['name' => 'SDK Demo']];
+
+    /**
+     * @return iterable<string, array{string, string, array<string, mixed>}>
+     */
+    public static function renderCalls(): iterable
+    {
+        $queries = [
+            'no parameter keeps the default input' => ['', self::DEFAULT_INPUT],
+            'name' => ['?name=Ada', ['project' => 'getting-started', 'template' => 'welcome', 'data' => ['name' => 'Ada']]],
+            'project and template' => ['?project=other&template=invoice', ['project' => 'other', 'template' => 'invoice', 'data' => ['name' => 'SDK Demo']]],
+            'empty parameters keep the defaults' => ['?project=&template=&name=', self::DEFAULT_INPUT],
+        ];
+        foreach (['GET /render/pdf', 'GET /render/stream', 'POST /documents'] as $route) {
+            foreach ($queries as $label => [$query, $input]) {
+                [$method, $path] = explode(' ', $route);
+                yield $route.': '.$label => [$method, $path.$query, $input];
+            }
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('renderCalls')]
+    public function testRenderRoutesSendTheQueryAsTheSdkInput(string $method, string $uri, array $input): void
+    {
+        $call = $this->call($method, $uri, self::renderResponses());
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertSame('POST', $call['requests'][0]['method']);
+        self::assertSame('/v1/render', $call['requests'][0]['target']);
+        self::assertEquals($input, json_decode($call['requests'][0]['body'], true));
+    }
+
+    public function testUnknownTemplateAnswersTheTemplateNotFoundPayload(): void
+    {
+        $call = $this->call('GET', '/render/pdf?template=does-not-exist', [
+            ['status' => 404, 'json' => ['error' => 'TEMPLATE_NOT_FOUND', 'detail' => 'Template "does-not-exist" not found', 'requestId' => 'req_404']],
+        ]);
+
+        self::assertSame(404, $call['response']->getStatusCode());
+        self::assertSame('TEMPLATE_NOT_FOUND', json_decode($call['body'], true)['code'] ?? null, $call['body']);
+        self::assertSame('does-not-exist', json_decode($call['requests'][0]['body'], true)['template']);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function thumbnailQueries(): iterable
+    {
+        yield 'no parameter keeps the width' => ['', ['width' => 240]];
+        yield 'width and format' => ['?width=600&format=webp', ['width' => 600, 'format' => 'webp']];
+        yield 'lowest width' => ['?width=64&format=png', ['width' => 64, 'format' => 'png']];
+        yield 'highest width' => ['?width=1200&format=jpeg', ['width' => 1200, 'format' => 'jpeg']];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('thumbnailQueries')]
+    public function testThumbnailsPassWidthAndFormatToTheSdk(string $query, array $options): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/thumbnails'.$query, [
+            ['status' => 200, 'json' => ['thumbnails' => [['page' => 1, 'width' => 240, 'height' => 340, 'contentType' => 'image/png', 'data' => 'AAAA']]]],
+        ]);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertSame('/v1/documents/doc_1/thumbnails', $call['requests'][0]['target']);
+        self::assertSame(['thumbnails' => $options], json_decode($call['requests'][0]['body'], true));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidThumbnailQueries(): iterable
+    {
+        yield 'width below 64' => ['?width=63'];
+        yield 'width above 1200' => ['?width=1201'];
+        yield 'width not a number' => ['?width=wide'];
+        yield 'empty width' => ['?width='];
+        yield 'unknown format' => ['?format=gif'];
+    }
+
+    #[DataProvider('invalidThumbnailQueries')]
+    public function testThumbnailsRejectAnInvalidQueryWithoutCallingTheApi(string $query): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/thumbnails'.$query, []);
+
+        self::assertSame(400, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
+        self::assertIsString(json_decode($call['body'], true)['detail'] ?? null, $call['body']);
+        self::assertSame([], $call['requests']);
+    }
+
+    /**
+     * The mock API's answers to a render: the stored document, then the PDF it points at.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function renderResponses(): array
+    {
+        return [
+            ['status' => 200, 'json' => [
+                'documentId' => 'doc_1',
+                'organizationId' => 'org_1',
+                'environment' => 'sandbox',
+                'format' => 'A4',
+                'pageCount' => 1,
+                'sizeBytes' => 8,
+                'createdAt' => '2026-01-01T00:00:00Z',
+                'presignedPdfUrl' => '{{mock}}/pdf/doc_1',
+                'expiresAt' => '2026-01-02T00:00:00Z',
+            ]],
+            ['status' => 200, 'headers' => ['Content-Type' => 'application/pdf'], 'base64' => base64_encode('%PDF-1.7')],
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $responses the mock API's answers, one per request
+     *
+     * @return array{response: Response, body: string, requests: list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}>}
+     */
+    private function call(string $method, string $uri, array $responses): array
+    {
+        $mock = new MockServer(json_decode(json_encode($responses, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
+        try {
+            $this->setEnv('POLI_PAGE_API_KEY', self::API_KEY);
+            $this->setEnv('POLI_PAGE_BASE_URL', $mock->origin);
+            $kernel = self::bootExampleApp();
+            try {
+                $client = new KernelBrowser($kernel);
+                $client->request($method, $uri);
+                $response = $client->getResponse();
+                $body = $this->body($response);
+            } finally {
+                $kernel->shutdown();
+            }
+        } finally {
+            $recording = $mock->stop();
+        }
+        self::assertSame([], $recording['problems'], 'The mock server could not answer as the case says');
+
+        return ['response' => $response, 'body' => $body, 'requests' => $recording['requests']];
+    }
+
+    private function body(Response $response): string
+    {
+        if ($response instanceof StreamedResponse) {
+            ob_start();
+            $response->sendContent();
+
+            return (string) ob_get_clean();
+        }
+
+        return (string) $response->getContent();
+    }
+}
