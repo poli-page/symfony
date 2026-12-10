@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
-use App\Kernel;
-use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
@@ -27,9 +25,8 @@ use Throwable;
  */
 final class ImplContractTest extends TestCase
 {
+    use BootsExampleApp;
     use RestoresGlobalHandlers;
-
-    private const EXAMPLE_APP = __DIR__.'/../../example-app';
 
     private const SKIP_LIST = __DIR__.'/../contract-skip.json';
 
@@ -47,12 +44,6 @@ final class ImplContractTest extends TestCase
 
     /** @var array{cases: array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>, skip: array<string, string>}|null */
     private static ?array $contract = null;
-
-    /** The kernel's cache and logs, shared by the cases: the env vars are read at runtime. */
-    private static ?string $varDir = null;
-
-    /** @var array<string, array{server: mixed, env: mixed, getenv: string|false}> */
-    private array $savedEnv = [];
 
     /**
      * @return iterable<string, array{string}>
@@ -150,8 +141,8 @@ final class ImplContractTest extends TestCase
     }
 
     /**
-     * @param list<mixed>                                                                                  $expected
-     * @param list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string}> $actual
+     * @param list<mixed>                                                                                                $expected
+     * @param list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}> $actual
      */
     private static function assertRequests(array $expected, array $actual): void
     {
@@ -191,56 +182,6 @@ final class ImplContractTest extends TestCase
                     self::fail($label.': unknown idempotencyKey '.json_encode($want['idempotencyKey'] ?? null));
             }
         }
-    }
-
-    private static function bootExampleApp(): Kernel
-    {
-        foreach (ClassLoader::getRegisteredLoaders() as $loader) {
-            $loader->addPsr4('App\\', self::EXAMPLE_APP.'/src/');
-            break;
-        }
-        if (null === self::$varDir) {
-            self::$varDir = sys_get_temp_dir().'/poli-contract-symfony-'.bin2hex(random_bytes(6));
-            register_shutdown_function(static fn () => self::removeDir((string) self::$varDir));
-        }
-        // The cache and logs of the run stay out of example-app/var.
-        foreach (['APP_CACHE_DIR' => '/cache', 'APP_BUILD_DIR' => '/build', 'APP_SHARE_DIR' => '/share', 'APP_LOG_DIR' => '/log'] as $name => $sub) {
-            $_SERVER[$name] = self::$varDir.$sub;
-        }
-        // example-app/.env sets APP_SECRET; nothing here loads .env files.
-        $_SERVER['APP_SECRET'] ??= 'contract-test';
-
-        $kernel = new Kernel('test', false);
-        $kernel->boot();
-
-        return $kernel;
-    }
-
-    private function setEnv(string $name, string $value): void
-    {
-        $this->savedEnv[$name] ??= ['server' => $_SERVER[$name] ?? null, 'env' => $_ENV[$name] ?? null, 'getenv' => getenv($name)];
-        $_SERVER[$name] = $value;
-        $_ENV[$name] = $value;
-        putenv($name.'='.$value);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach ($this->savedEnv as $name => $saved) {
-            if (null === $saved['server']) {
-                unset($_SERVER[$name]);
-            } else {
-                $_SERVER[$name] = $saved['server'];
-            }
-            if (null === $saved['env']) {
-                unset($_ENV[$name]);
-            } else {
-                $_ENV[$name] = $saved['env'];
-            }
-            putenv(false === $saved['getenv'] ? $name : $name.'='.$saved['getenv']);
-        }
-        $this->savedEnv = [];
-        parent::tearDown();
     }
 
     /**
@@ -405,15 +346,5 @@ final class ImplContractTest extends TestCase
     private static function string(mixed $value, string $what): string
     {
         return \is_string($value) ? $value : throw new RuntimeException($what.' is not a string');
-    }
-
-    private static function removeDir(string $dir): void
-    {
-        $items = is_dir($dir) ? scandir($dir) : false;
-        foreach (false === $items ? [] : array_diff($items, ['.', '..']) as $item) {
-            $path = $dir.'/'.$item;
-            is_dir($path) && !is_link($path) ? self::removeDir($path) : @unlink($path);
-        }
-        @rmdir($dir);
     }
 }
