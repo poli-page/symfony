@@ -35,7 +35,7 @@ This bundle wires the Poli Page PHP SDK into Symfony's container, EventDispatche
 
 - PHP 8.3+
 - Symfony 6.4 LTS, 7.x or 8.x (8.x needs PHP 8.4+)
-- [`poli-page/sdk`](https://packagist.org/packages/poli-page/sdk) 0.17.x (Composer installs it with the bundle)
+- [`poli-page/sdk`](https://packagist.org/packages/poli-page/sdk) 0.19.x on `main` (`^0.19.0`); the released bundle 0.17.x requires 0.17.x. Composer installs it with the bundle
 - A Poli Page API key from [app.poli.page](https://app.poli.page)
 
 ## Install
