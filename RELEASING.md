@@ -6,6 +6,8 @@ The bundle is published on [Packagist](https://packagist.org) as **`poli-page/sy
 
 `poli-page/symfony` shares its major.minor with the Poli Page API: bundle `0.17.x` talks to API `0.17`, passes the [API contract](https://github.com/poli-page/api-contract) `v0.17.0`, and requires `poli-page/sdk` of the same minor (`^0.17.0`, which Composer reads as `>=0.17.0 <0.18`). Patch numbers are free: a fix to the bundle alone is a patch, whatever the API's or the SDK's patch. A change of the API contract, a new feature, and a raise of the minimum PHP or Symfony version are each a minor. The bundle may skip minors when it has nothing to ship for one. The Release workflow refuses a tag whose major.minor differs from the contract version pinned in `.github/workflows/ci.yml` or from the `poli-page/sdk` constraint in `composer.json` and `example-app/composer.json`.
 
+**Current gap (0.17 → 0.19):** `main` requires `poli-page/sdk` `^0.19.0` while the CI workflow still pins the API contract `v0.17.0`, so no tag from `main` passes `scripts/check-release-versions.sh` (a `v0.17.x` tag fails the SDK check, a `v0.19.0` tag the contract check). `main` cannot be released until a PR pins the contract's `v0.19.0` commit in the CI workflow. An urgent 0.17.x patch is released from a branch cut from the `v0.17.0` tag.
+
 ## How a release runs
 
 Pushing a tag `vX.Y.Z` (or a prerelease `vX.Y.Z-rc1`) starts `.github/workflows/release.yml`:
