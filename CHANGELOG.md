@@ -4,6 +4,9 @@ All notable changes to `poli-page/symfony` are documented here. Format follows [
 
 ## [Unreleased]
 
+### Changed
+- Requires `poli-page/sdk` 0.19 (`^0.19.0`), in the bundle and the example app. SDK 0.18 and 0.19 only add API error codes and document integrity proof methods; the bundle uses none of them, so it needs no code change. CI still pins the API contract v0.17.0 until the 0.19 release pins v0.19.0.
+
 ## [0.17.0] - 2026-12-01
 
 ### Changed
