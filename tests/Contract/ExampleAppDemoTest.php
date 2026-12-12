@@ -301,6 +301,14 @@ final class ExampleAppDemoTest extends TestCase
         self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
     }
 
+    public function testGetRedirectsAClientThatSendsNoAcceptHeader(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]]);
+
+        self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
+    }
+
     public function testThumbnailsAnswerTheDataTheKitReads(): void
     {
         $call = $this->call('GET', '/documents/doc_1/thumbnails', [

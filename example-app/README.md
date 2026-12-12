@@ -36,7 +36,7 @@ If you'd rather drive the routes manually (curl, scripts, integration tests), th
 | 1. `render->pdf()` | `GET /render/pdf` | Returns the PDF as `application/pdf`. |
 | 2. `render->pdfStream()` | `GET /render/stream` | Same PDF but via PSR-7 stream + `StreamedResponse`. |
 | 4. `render->document()` | `POST /documents` | Stores the document, returns descriptor JSON (`id`, `documentId`, `pageCount`, …). |
-| 5. `documents->get(id)` | `GET /documents/{id}` | The descriptor as JSON (`id`, `documentId`, `presignedPdfUrl`, …); a browser navigation (`Accept: text/html`) gets a 302 to the presigned PDF URL instead. |
+| 5. `documents->get(id)` | `GET /documents/{id}` | The descriptor as JSON (`id`, `documentId`, `presignedPdfUrl`, …); a client that sends no `Accept` header or asks for `text/html` (a browser navigation) gets a 302 to the presigned PDF URL instead. |
 | 6. `documents->thumbnails(id)` | `GET /documents/{id}/thumbnails` | Page thumbnails as base64 JSON. |
 | 7. `documents->preview(id)` | `GET /documents/{id}/preview` | Stored document's HTML preview. |
 | 8. `documents->delete(id)` | `DELETE /documents/{id}` | Soft-delete, `204 No Content`. |

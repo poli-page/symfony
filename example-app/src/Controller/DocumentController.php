@@ -32,8 +32,9 @@ final class DocumentController
 
     /**
      * Demo step 5: documents->get(id) — fresh descriptor + presigned URL. A
-     * browser navigation (it asks for text/html) gets a 302 to the presigned URL.
-     * Any other client, the demo page's fetch among them, gets the descriptor as
+     * client that sends no Accept header (the API contract's case) or asks for
+     * text/html (a browser navigation) gets a 302 to the presigned URL. Any other
+     * client, the demo page's fetch (its Accept is a wildcard) among them, gets the descriptor as
      * JSON: a fetch cannot follow a cross-origin redirect to the presigned URL
      * (S3 sends no CORS headers), so it could not complete the call.
      */
@@ -42,7 +43,8 @@ final class DocumentController
     {
         $descriptor = $this->poliPage->documents->get($id);
 
-        if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
+        $accept = $request->headers->get('Accept');
+        if (null === $accept || str_contains($accept, 'text/html')) {
             return $this->factory->documentRedirect($descriptor);
         }
 
