@@ -31,14 +31,30 @@ final class DocumentController
     }
 
     /**
-     * Demo step 5: documents->get(id) — fresh descriptor + presigned URL, then 302.
+     * Demo step 5: documents->get(id) — fresh descriptor + presigned URL. A
+     * browser navigation (it asks for text/html) gets a 302 to the presigned URL.
+     * Any other client, the demo page's fetch among them, gets the descriptor as
+     * JSON: a fetch cannot follow a cross-origin redirect to the presigned URL
+     * (S3 sends no CORS headers), so it could not complete the call.
      */
     #[Route('/documents/{id}', name: 'document_get', methods: ['GET'])]
-    public function get(string $id): Response
+    public function get(string $id, Request $request): Response
     {
         $descriptor = $this->poliPage->documents->get($id);
 
-        return $this->factory->documentRedirect($descriptor);
+        if (str_contains($request->headers->get('Accept', ''), 'text/html')) {
+            return $this->factory->documentRedirect($descriptor);
+        }
+
+        return new JsonResponse([
+            'id' => $descriptor->documentId,
+            'documentId' => $descriptor->documentId,
+            'pageCount' => $descriptor->pageCount,
+            'sizeBytes' => $descriptor->sizeBytes,
+            'environment' => $descriptor->environment,
+            'expiresAt' => $descriptor->expiresAt,
+            'presignedPdfUrl' => $descriptor->presignedPdfUrl,
+        ], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     /**

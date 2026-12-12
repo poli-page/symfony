@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
+use FilesystemIterator;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -25,7 +29,7 @@ final class ExampleAppDemoTest extends TestCase
 
     private const APP = __DIR__.'/../../example-app';
 
-    private const API_KEY ='pp_sandbox_0123456789abcdef0123456789abcdef';
+    private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
 
     private const DEFAULT_INPUT = ['project' => 'getting-started', 'template' => 'welcome', 'data' => ['name' => 'SDK Demo']];
 
@@ -211,14 +215,21 @@ final class ExampleAppDemoTest extends TestCase
     public function testEveryManifestCallShowsItsHandlersCode(string $id): void
     {
         $call = self::manifestCall($id);
-        $controllers = self::normalize(self::controllerSource());
+        $route = '/#\[Route\(\''.preg_quote($call['route'], '/').'\', name: \'\w+\', methods: \[\''.$call['method'].'\'\]\)\]/';
 
-        self::assertStringContainsString(self::normalize($call['code']), $controllers, $id.': its code is not in a handler');
-        self::assertMatchesRegularExpression(
-            '/#\[Route\(\''.preg_quote($call['route'], '/').'\', name: \'\w+\', methods: \[\''.$call['method'].'\'\]\)\]/',
-            self::controllerSource(),
-            $id.': no handler answers this method on this route',
-        );
+        $handler = null;
+        foreach (self::controllerSources() as $source) {
+            if (1 === preg_match($route, $source, $match, \PREG_OFFSET_CAPTURE)) {
+                // The handler runs from its #[Route] to the next one, or to the end of the class.
+                $rest = substr($source, $match[0][1] + \strlen($match[0][0]));
+                $next = strpos($rest, '#[Route(');
+                $handler = false === $next ? $rest : substr($rest, 0, $next);
+                break;
+            }
+        }
+
+        self::assertNotNull($handler, $id.': no handler answers this method on this route');
+        self::assertStringContainsString(self::normalize($call['code']), self::normalize($handler), $id.': its code is not in the handler of its route');
     }
 
     public function testTheManifestCoversEveryRouteOfTheApp(): void
@@ -253,7 +264,7 @@ final class ExampleAppDemoTest extends TestCase
     {
         $kit = self::APP.'/public/poli-demo';
         $found = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($kit, \FilesystemIterator::SKIP_DOTS)) as $file) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($kit, FilesystemIterator::SKIP_DOTS)) as $file) {
             $found[] = substr($file->getPathname(), \strlen($kit) + 1);
         }
 
@@ -269,6 +280,25 @@ final class ExampleAppDemoTest extends TestCase
         $call = $this->call('POST', '/documents', self::renderResponses());
 
         self::assertSame('doc_1', json_decode($call['body'], true)['id'] ?? null, $call['body']);
+    }
+
+    public function testGetAnswersTheDescriptorAsJsonToAFetch(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], ['HTTP_ACCEPT' => '*/*']);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        $body = json_decode($call['body'], true);
+        self::assertSame('doc_1', $body['id'] ?? null, $call['body']);
+        self::assertSame('doc_1', $body['documentId'] ?? null, $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', $body['presignedPdfUrl'] ?? '', $call['body']);
+    }
+
+    public function testGetRedirectsABrowserNavigationToThePresignedUrl(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml,*/*;q=0.8']);
+
+        self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
     }
 
     public function testThumbnailsAnswerTheDataTheKitReads(): void
@@ -298,7 +328,7 @@ final class ExampleAppDemoTest extends TestCase
                 return $call;
             }
         }
-        throw new \LogicException($id);
+        throw new LogicException($id);
     }
 
     /**
@@ -309,15 +339,19 @@ final class ExampleAppDemoTest extends TestCase
         return json_decode((string) file_get_contents(self::APP.'/public/poli-demo/STAMP.json'), true, 512, \JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * @return list<string> the source of each controller
+     */
+    private static function controllerSources(): array
+    {
+        $files = glob(self::APP.'/src/Controller/*.php');
+
+        return array_map(static fn (string $file): string => (string) file_get_contents($file), false === $files ? [] : $files);
+    }
+
     private static function controllerSource(): string
     {
-        $source = '';
-        $files = glob(self::APP.'/src/Controller/*.php');
-        foreach (false === $files ? [] : $files as $file) {
-            $source .= file_get_contents($file)."\n";
-        }
-
-        return $source;
+        return implode("\n", self::controllerSources());
     }
 
     private static function normalize(string $code): string
@@ -350,10 +384,11 @@ final class ExampleAppDemoTest extends TestCase
 
     /**
      * @param list<array<string, mixed>> $responses the mock API's answers, one per request
+     * @param array<string, string>      $server    the request's server parameters (headers as HTTP_*)
      *
      * @return array{response: Response, body: string, requests: list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}>}
      */
-    private function call(string $method, string $uri, array $responses): array
+    private function call(string $method, string $uri, array $responses, array $server = []): array
     {
         $mock = new MockServer(json_decode(json_encode($responses, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
         try {
@@ -362,7 +397,7 @@ final class ExampleAppDemoTest extends TestCase
             $kernel = self::bootExampleApp();
             try {
                 $client = new KernelBrowser($kernel);
-                $client->request($method, $uri);
+                $client->request($method, $uri, server: $server);
                 $response = $client->getResponse();
                 $body = $this->body($response);
             } finally {
