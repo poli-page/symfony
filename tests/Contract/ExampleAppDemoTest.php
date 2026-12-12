@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
+use FilesystemIterator;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,6 +27,8 @@ final class ExampleAppDemoTest extends TestCase
 {
     use BootsExampleApp;
     use RestoresGlobalHandlers;
+
+    private const APP = __DIR__.'/../../example-app';
 
     private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
 
@@ -165,6 +172,208 @@ final class ExampleAppDemoTest extends TestCase
         self::assertSame([], $call['requests']);
     }
 
+    public function testTheRootAnswersTheKitPage(): void
+    {
+        $call = $this->call('GET', '/', []);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringStartsWith('text/html', (string) $call['response']->headers->get('Content-Type'));
+        self::assertSame(file_get_contents(self::APP.'/public/poli-demo/index.html'), $call['body']);
+        self::assertFileDoesNotExist(self::APP.'/templates/demo.html', 'the old demo page is removed');
+    }
+
+    public function testTheManifestIsAnswered(): void
+    {
+        $call = $this->call('GET', '/demo-manifest.json', []);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
+        self::assertSame(self::manifest(), json_decode($call['body'], true));
+    }
+
+    public function testTheManifestNamesThePinnedPackage(): void
+    {
+        $manifest = self::manifest();
+        $composer = json_decode((string) file_get_contents(self::APP.'/composer.json'), true);
+
+        self::assertSame('Symfony', $manifest['framework']);
+        self::assertSame('poli-page/sdk', $manifest['package']);
+        self::assertSame(ltrim($composer['require']['poli-page/sdk'], '^~'), $manifest['version']);
+        self::assertSame('https://poli-page.github.io/symfony/', $manifest['docs']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function manifestCalls(): iterable
+    {
+        foreach (self::manifest()['calls'] as $call) {
+            yield $call['id'] => [$call['id']];
+        }
+    }
+
+    #[DataProvider('manifestCalls')]
+    public function testEveryManifestCallShowsItsHandlersCode(string $id): void
+    {
+        $call = self::manifestCall($id);
+        $route = '/#\[Route\(\''.preg_quote($call['route'], '/').'\', name: \'\w+\', methods: \[\''.$call['method'].'\'\]\)\]/';
+
+        $handler = null;
+        foreach (self::controllerSources() as $source) {
+            if (1 === preg_match($route, $source, $match, \PREG_OFFSET_CAPTURE)) {
+                // The handler runs from its #[Route] to the next one, or to the end of the class.
+                $rest = substr($source, $match[0][1] + \strlen($match[0][0]));
+                $next = strpos($rest, '#[Route(');
+                $handler = false === $next ? $rest : substr($rest, 0, $next);
+                break;
+            }
+        }
+
+        self::assertNotNull($handler, $id.': no handler answers this method on this route');
+        self::assertStringContainsString(self::normalize($call['code']), self::normalize($handler), $id.': its code is not in the handler of its route');
+    }
+
+    public function testTheManifestCoversEveryRouteOfTheApp(): void
+    {
+        $listed = array_map(static fn (array $call): string => $call['method'].' '.$call['route'], self::manifest()['calls']);
+        preg_match_all('/#\[Route\(\'([^\']+)\', name: \'\w+\', methods: \[\'(\w+)\'\]\)\]/', self::controllerSource(), $routes, \PREG_SET_ORDER);
+        $demoPage = static fn (array $route): bool => !\in_array($route[1], ['/', '/demo-manifest.json'], true);
+        $declared = array_map(static fn (array $route): string => $route[2].' '.$route[1], array_values(array_filter($routes, $demoPage)));
+        sort($declared);
+        sort($listed);
+
+        self::assertSame($declared, $listed);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function stampedFiles(): iterable
+    {
+        foreach (array_keys(self::stamp()['files']) as $file) {
+            yield $file => [$file];
+        }
+    }
+
+    #[DataProvider('stampedFiles')]
+    public function testEveryKitFileMatchesItsStamp(string $file): void
+    {
+        self::assertSame(self::stamp()['files'][$file], hash_file('sha256', self::APP.'/public/poli-demo/'.$file), $file);
+    }
+
+    public function testTheKitHoldsNoFileTheStampDoesNotList(): void
+    {
+        $kit = self::APP.'/public/poli-demo';
+        $found = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($kit, FilesystemIterator::SKIP_DOTS)) as $file) {
+            $found[] = substr($file->getPathname(), \strlen($kit) + 1);
+        }
+
+        $expected = [...array_keys(self::stamp()['files']), 'STAMP.json'];
+        sort($expected);
+        sort($found);
+
+        self::assertSame($expected, $found);
+    }
+
+    public function testTheStoreCallAnswersTheIdTheKitReads(): void
+    {
+        $call = $this->call('POST', '/documents', self::renderResponses());
+
+        self::assertSame('doc_1', json_decode($call['body'], true)['id'] ?? null, $call['body']);
+    }
+
+    public function testGetAnswersTheDescriptorAsJsonToAFetch(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], ['HTTP_ACCEPT' => '*/*']);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        $body = json_decode($call['body'], true);
+        self::assertSame('doc_1', $body['id'] ?? null, $call['body']);
+        self::assertSame('doc_1', $body['documentId'] ?? null, $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', $body['presignedPdfUrl'] ?? '', $call['body']);
+    }
+
+    public function testGetRedirectsABrowserNavigationToThePresignedUrl(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], ['HTTP_ACCEPT' => 'text/html,application/xhtml+xml,*/*;q=0.8']);
+
+        self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
+    }
+
+    public function testGetRedirectsAClientThatSendsNoAcceptHeader(): void
+    {
+        // KernelBrowser always adds a default Accept (text/html...): the request
+        // must reach the kernel with the header removed to cover the null case.
+        $request = Request::create('/documents/doc_1');
+        $request->headers->remove('Accept');
+        self::assertNull($request->headers->get('Accept'));
+
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], request: $request);
+
+        self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
+    }
+
+    public function testThumbnailsAnswerTheDataTheKitReads(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/thumbnails', [
+            ['status' => 200, 'json' => ['thumbnails' => [['page' => 1, 'width' => 240, 'height' => 340, 'contentType' => 'image/png', 'data' => 'AAAA']]]],
+        ]);
+
+        self::assertSame('AAAA', json_decode($call['body'], true)['thumbnails'][0]['data'] ?? null, $call['body']);
+    }
+
+    /**
+     * @return array{framework: string, package: string, version: string, docs: string, calls: list<array<string, mixed>>}
+     */
+    private static function manifest(): array
+    {
+        return json_decode((string) file_get_contents(self::APP.'/public/demo-manifest.json'), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function manifestCall(string $id): array
+    {
+        foreach (self::manifest()['calls'] as $call) {
+            if ($call['id'] === $id) {
+                return $call;
+            }
+        }
+        throw new LogicException($id);
+    }
+
+    /**
+     * @return array{source: string, files: array<string, string>}
+     */
+    private static function stamp(): array
+    {
+        return json_decode((string) file_get_contents(self::APP.'/public/poli-demo/STAMP.json'), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return list<string> the source of each controller
+     */
+    private static function controllerSources(): array
+    {
+        $files = glob(self::APP.'/src/Controller/*.php');
+
+        return array_map(static fn (string $file): string => (string) file_get_contents($file), false === $files ? [] : $files);
+    }
+
+    private static function controllerSource(): string
+    {
+        return implode("\n", self::controllerSources());
+    }
+
+    private static function normalize(string $code): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', $code));
+    }
+
     /**
      * The mock API's answers to a render: the stored document, then the PDF it points at.
      *
@@ -190,10 +399,12 @@ final class ExampleAppDemoTest extends TestCase
 
     /**
      * @param list<array<string, mixed>> $responses the mock API's answers, one per request
+     * @param array<string, string>      $server    the request's server parameters (headers as HTTP_*)
+     * @param Request|null               $request   a prepared request handed to the kernel as is, bypassing KernelBrowser's default headers
      *
      * @return array{response: Response, body: string, requests: list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}>}
      */
-    private function call(string $method, string $uri, array $responses): array
+    private function call(string $method, string $uri, array $responses, array $server = [], ?Request $request = null): array
     {
         $mock = new MockServer(json_decode(json_encode($responses, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
         try {
@@ -201,9 +412,13 @@ final class ExampleAppDemoTest extends TestCase
             $this->setEnv('POLI_PAGE_BASE_URL', $mock->origin);
             $kernel = self::bootExampleApp();
             try {
-                $client = new KernelBrowser($kernel);
-                $client->request($method, $uri);
-                $response = $client->getResponse();
+                if (null !== $request) {
+                    $response = $kernel->handle($request);
+                } else {
+                    $client = new KernelBrowser($kernel);
+                    $client->request($method, $uri, server: $server);
+                    $response = $client->getResponse();
+                }
                 $body = $this->body($response);
             } finally {
                 $kernel->shutdown();

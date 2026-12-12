@@ -31,14 +31,32 @@ final class DocumentController
     }
 
     /**
-     * Demo step 5: documents->get(id) — fresh descriptor + presigned URL, then 302.
+     * Demo step 5: documents->get(id) — fresh descriptor + presigned URL. A
+     * client that sends no Accept header or asks for
+     * text/html (a browser navigation) gets a 302 to the presigned URL. Any other
+     * client, the demo page's fetch (its Accept is a wildcard) among them, gets the descriptor as
+     * JSON: a fetch cannot follow a cross-origin redirect to the presigned URL
+     * (S3 sends no CORS headers), so it could not complete the call.
      */
     #[Route('/documents/{id}', name: 'document_get', methods: ['GET'])]
-    public function get(string $id): Response
+    public function get(string $id, Request $request): Response
     {
         $descriptor = $this->poliPage->documents->get($id);
 
-        return $this->factory->documentRedirect($descriptor);
+        $accept = $request->headers->get('Accept');
+        if (null === $accept || str_contains($accept, 'text/html')) {
+            return $this->factory->documentRedirect($descriptor);
+        }
+
+        return new JsonResponse([
+            'id' => $descriptor->documentId,
+            'documentId' => $descriptor->documentId,
+            'pageCount' => $descriptor->pageCount,
+            'sizeBytes' => $descriptor->sizeBytes,
+            'environment' => $descriptor->environment,
+            'expiresAt' => $descriptor->expiresAt,
+            'presignedPdfUrl' => $descriptor->presignedPdfUrl,
+        ], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -71,7 +89,7 @@ final class DocumentController
                 'width' => $t->width,
                 'height' => $t->height,
                 'contentType' => $t->contentType,
-                'base64Bytes' => $t->data,
+                'data' => $t->data,
             ], $thumbnails),
         ]);
     }
@@ -109,7 +127,6 @@ final class DocumentController
         $pdf = $this->poliPage->render->pdf(new RenderInput(
             project: 'getting-started',
             template: 'does-not-exist',
-            // Why: poli-page/sdk encodes an empty PHP array as JSON [], not {}; one key keeps data an object.
             data: ['name' => 'Symfony'],
         ));
 

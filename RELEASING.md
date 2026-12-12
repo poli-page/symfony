@@ -41,7 +41,7 @@ git archive HEAD | tar -t
 
 1. On a branch off `main`:
    - Move `[Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, leave an empty `## [Unreleased]` above it, and update the compare links at the bottom.
-   - Set the example app's version of the package to `X.Y.Z`: `repositories[0].options.versions["poli-page/symfony"]` in `example-app/composer.json`, and the two `v…` labels in `example-app/templates/demo.html`.
+   - Set the example app's version of the package to `X.Y.Z`: `repositories[0].options.versions["poli-page/symfony"]` in `example-app/composer.json`.
    - Update the compatibility table in `README.md` when the minor version or the supported Symfony/PHP versions change.
    - For a new minor `X.Y`: require `poli-page/sdk` `^X.Y.0` in `composer.json` and `example-app/composer.json`, pin the API contract's `vX.Y.Z` commit in `.github/workflows/ci.yml`, and check both with `./scripts/check-release-versions.sh X.Y.Z` (it needs `jq` and network access to list the contract's tags).
 2. Open a PR, wait for CI to be green, merge it.
