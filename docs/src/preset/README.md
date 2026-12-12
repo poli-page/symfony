@@ -28,12 +28,6 @@ The copy differs from upstream `dist/` in one way:
 
 - `theme.js`: `POLI_PAGE_CSS_PATH` is `'@preset/styles/poli-page.css'` instead of `'@poli-page/starlight-preset/styles/poli-page.css'`, so the CSS resolves through the local alias. Every SDK site makes the same edit.
 
-## Site overrides
-
-`astro.config.mjs` changes the preset's behaviour at runtime, without editing the vendored files, so a preset sync does not undo it:
-
-- It removes `index.mdx` from `PROFILES.integration.requiredPages`, because this site has no home page (`/` redirects to the Install page). After an update, check that `PROFILES` is still exported and not frozen; if it is not, the build fails or the override silently stops applying.
-
 ## What is NOT vendored
 
 - TypeScript source files (`src/*.ts`), declarations (`*.d.ts`) and source maps (`*.map`): the compiled `dist/*.js` is enough for the docs build.

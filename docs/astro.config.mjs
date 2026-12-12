@@ -23,8 +23,9 @@ const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
 // This site has no home page (`/` redirects to the Install page, see `redirects`
 // below), so the integration profile's `index.mdx` is not required here. The
 // requirement is dropped here, in this config, rather than in the vendored preset,
-// so a preset sync does not undo it (listed under "Site overrides" in
-// `src/preset/README.md`).
+// so a preset sync does not undo it. After a preset update, check that `PROFILES`
+// is still exported and not frozen; if it is not, the build fails or this override
+// silently stops applying.
 PROFILES.integration.requiredPages = PROFILES.integration.requiredPages.filter(
   (page) => page !== 'index.mdx',
 );
