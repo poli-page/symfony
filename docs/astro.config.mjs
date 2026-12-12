@@ -16,12 +16,15 @@ import { withTheme } from './src/preset/theme/with-theme.js';
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
 // The `@preset` alias is what every MDX file uses to import shared
 // components (e.g. `@preset/components/ApiKeyCallout.astro`) and the
-// shared CSS path (`@preset/styles/poli-page.css`).
+// theme CSS path (`@preset/theme/poli-page.css`: `withTheme` below makes it the
+// site's `customCss` and drops the preset's own `styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
 
 // This site has no home page (`/` redirects to the Install page, see `redirects`
-// below), so the integration profile's `index.mdx` is not required here. The preset
-// is vendored and not edited, so the requirement is dropped from this config.
+// below), so the integration profile's `index.mdx` is not required here. The
+// requirement is dropped here, in this config, rather than in the vendored preset,
+// so a preset sync does not undo it (listed under "Site overrides" in
+// `src/preset/README.md`).
 PROFILES.integration.requiredPages = PROFILES.integration.requiredPages.filter(
   (page) => page !== 'index.mdx',
 );
