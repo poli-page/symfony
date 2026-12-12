@@ -1,0 +1,104 @@
+{
+	"framework": "Symfony",
+	"package": "poli-page/sdk",
+	"version": "0.19.0",
+	"docs": "https://poli-page.github.io/symfony/",
+	"calls": [
+		{
+			"id": "render-pdf",
+			"group": "Render",
+			"label": "Render a PDF",
+			"call": "render->pdf()",
+			"method": "GET",
+			"route": "/render/pdf",
+			"fields": ["project", "template", "name"],
+			"code": "$pdf = $this->poliPage->render->pdf($input);"
+		},
+		{
+			"id": "render-stream",
+			"group": "Render",
+			"label": "Stream a PDF",
+			"call": "render->pdfStream()",
+			"method": "GET",
+			"route": "/render/stream",
+			"fields": ["project", "template", "name"],
+			"code": "$stream = $this->poliPage->render->pdfStream($input);"
+		},
+		{
+			"id": "render-file",
+			"group": "Render",
+			"label": "Render to a file",
+			"call": "renderToFile()",
+			"method": "POST",
+			"route": "/render/file",
+			"fields": ["project", "template", "name"],
+			"code": "renderToFile($this->poliPage, $this->input($request), $output);"
+		},
+		{
+			"id": "documents-store",
+			"group": "Documents",
+			"label": "Store a document",
+			"call": "render->document()",
+			"method": "POST",
+			"route": "/documents",
+			"fields": ["project", "template", "name"],
+			"storesDocument": true,
+			"code": "$descriptor = $this->poliPage->render->document($this->input($request));"
+		},
+		{
+			"id": "documents-get",
+			"group": "Documents",
+			"label": "Get a document",
+			"call": "documents->get()",
+			"method": "GET",
+			"route": "/documents/{id}",
+			"fields": [],
+			"needsDocument": true,
+			"code": "$descriptor = $this->poliPage->documents->get($id);"
+		},
+		{
+			"id": "documents-preview",
+			"group": "Documents",
+			"label": "Preview a document",
+			"call": "documents->preview()",
+			"method": "GET",
+			"route": "/documents/{id}/preview",
+			"fields": [],
+			"needsDocument": true,
+			"code": "$result = $this->poliPage->documents->preview($id);"
+		},
+		{
+			"id": "documents-thumbnails",
+			"group": "Documents",
+			"label": "Get thumbnails",
+			"call": "documents->thumbnails()",
+			"method": "GET",
+			"route": "/documents/{id}/thumbnails",
+			"fields": ["width", "format"],
+			"needsDocument": true,
+			"code": "$thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));"
+		},
+		{
+			"id": "documents-delete",
+			"group": "Documents",
+			"label": "Delete a document",
+			"call": "documents->delete()",
+			"method": "DELETE",
+			"route": "/documents/{id}",
+			"fields": [],
+			"needsDocument": true,
+			"deletesDocument": true,
+			"code": "$this->poliPage->documents->delete($id);"
+		},
+		{
+			"id": "errors-not-found",
+			"group": "Errors",
+			"label": "Render a missing template",
+			"call": "render->pdf()",
+			"method": "GET",
+			"route": "/errors/not-found",
+			"fields": [],
+			"code": "$pdf = $this->poliPage->render->pdf(new RenderInput(\n    project: 'getting-started',\n    template: 'does-not-exist',\n    data: ['name' => 'Symfony'],\n));"
+		}
+	]
+}

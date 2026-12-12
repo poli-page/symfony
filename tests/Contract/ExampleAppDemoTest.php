@@ -23,7 +23,9 @@ final class ExampleAppDemoTest extends TestCase
     use BootsExampleApp;
     use RestoresGlobalHandlers;
 
-    private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
+    private const APP = __DIR__.'/../../example-app';
+
+    private const API_KEY ='pp_sandbox_0123456789abcdef0123456789abcdef';
 
     private const DEFAULT_INPUT = ['project' => 'getting-started', 'template' => 'welcome', 'data' => ['name' => 'SDK Demo']];
 
@@ -163,6 +165,164 @@ final class ExampleAppDemoTest extends TestCase
         self::assertIsString(json_decode($call['body'], true)['message'] ?? null, $call['body']);
         self::assertSame('BAD_REQUEST', json_decode($call['body'], true)['code'] ?? null, $call['body']);
         self::assertSame([], $call['requests']);
+    }
+
+    public function testTheRootAnswersTheKitPage(): void
+    {
+        $call = $this->call('GET', '/', []);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringStartsWith('text/html', (string) $call['response']->headers->get('Content-Type'));
+        self::assertSame(file_get_contents(self::APP.'/public/poli-demo/index.html'), $call['body']);
+        self::assertFileDoesNotExist(self::APP.'/templates/demo.html', 'the old demo page is removed');
+    }
+
+    public function testTheManifestIsAnswered(): void
+    {
+        $call = $this->call('GET', '/demo-manifest.json', []);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
+        self::assertSame(self::manifest(), json_decode($call['body'], true));
+    }
+
+    public function testTheManifestNamesThePinnedPackage(): void
+    {
+        $manifest = self::manifest();
+        $composer = json_decode((string) file_get_contents(self::APP.'/composer.json'), true);
+
+        self::assertSame('Symfony', $manifest['framework']);
+        self::assertSame('poli-page/sdk', $manifest['package']);
+        self::assertSame(ltrim($composer['require']['poli-page/sdk'], '^~'), $manifest['version']);
+        self::assertSame('https://poli-page.github.io/symfony/', $manifest['docs']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function manifestCalls(): iterable
+    {
+        foreach (self::manifest()['calls'] as $call) {
+            yield $call['id'] => [$call['id']];
+        }
+    }
+
+    #[DataProvider('manifestCalls')]
+    public function testEveryManifestCallShowsItsHandlersCode(string $id): void
+    {
+        $call = self::manifestCall($id);
+        $controllers = self::normalize(self::controllerSource());
+
+        self::assertStringContainsString(self::normalize($call['code']), $controllers, $id.': its code is not in a handler');
+        self::assertMatchesRegularExpression(
+            '/#\[Route\(\''.preg_quote($call['route'], '/').'\', name: \'\w+\', methods: \[\''.$call['method'].'\'\]\)\]/',
+            self::controllerSource(),
+            $id.': no handler answers this method on this route',
+        );
+    }
+
+    public function testTheManifestCoversEveryRouteOfTheApp(): void
+    {
+        $listed = array_map(static fn (array $call): string => $call['method'].' '.$call['route'], self::manifest()['calls']);
+        preg_match_all('/#\[Route\(\'([^\']+)\', name: \'\w+\', methods: \[\'(\w+)\'\]\)\]/', self::controllerSource(), $routes, \PREG_SET_ORDER);
+        $demoPage = static fn (array $route): bool => !\in_array($route[1], ['/', '/demo-manifest.json'], true);
+        $declared = array_map(static fn (array $route): string => $route[2].' '.$route[1], array_values(array_filter($routes, $demoPage)));
+        sort($declared);
+        sort($listed);
+
+        self::assertSame($declared, $listed);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function stampedFiles(): iterable
+    {
+        foreach (array_keys(self::stamp()['files']) as $file) {
+            yield $file => [$file];
+        }
+    }
+
+    #[DataProvider('stampedFiles')]
+    public function testEveryKitFileMatchesItsStamp(string $file): void
+    {
+        self::assertSame(self::stamp()['files'][$file], hash_file('sha256', self::APP.'/public/poli-demo/'.$file), $file);
+    }
+
+    public function testTheKitHoldsNoFileTheStampDoesNotList(): void
+    {
+        $kit = self::APP.'/public/poli-demo';
+        $found = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($kit, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $found[] = substr($file->getPathname(), \strlen($kit) + 1);
+        }
+
+        $expected = [...array_keys(self::stamp()['files']), 'STAMP.json'];
+        sort($expected);
+        sort($found);
+
+        self::assertSame($expected, $found);
+    }
+
+    public function testTheStoreCallAnswersTheIdTheKitReads(): void
+    {
+        $call = $this->call('POST', '/documents', self::renderResponses());
+
+        self::assertSame('doc_1', json_decode($call['body'], true)['id'] ?? null, $call['body']);
+    }
+
+    public function testThumbnailsAnswerTheDataTheKitReads(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/thumbnails', [
+            ['status' => 200, 'json' => ['thumbnails' => [['page' => 1, 'width' => 240, 'height' => 340, 'contentType' => 'image/png', 'data' => 'AAAA']]]],
+        ]);
+
+        self::assertSame('AAAA', json_decode($call['body'], true)['thumbnails'][0]['data'] ?? null, $call['body']);
+    }
+
+    /**
+     * @return array{framework: string, package: string, version: string, docs: string, calls: list<array<string, mixed>>}
+     */
+    private static function manifest(): array
+    {
+        return json_decode((string) file_get_contents(self::APP.'/public/demo-manifest.json'), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function manifestCall(string $id): array
+    {
+        foreach (self::manifest()['calls'] as $call) {
+            if ($call['id'] === $id) {
+                return $call;
+            }
+        }
+        throw new \LogicException($id);
+    }
+
+    /**
+     * @return array{source: string, files: array<string, string>}
+     */
+    private static function stamp(): array
+    {
+        return json_decode((string) file_get_contents(self::APP.'/public/poli-demo/STAMP.json'), true, 512, \JSON_THROW_ON_ERROR);
+    }
+
+    private static function controllerSource(): string
+    {
+        $source = '';
+        $files = glob(self::APP.'/src/Controller/*.php');
+        foreach (false === $files ? [] : $files as $file) {
+            $source .= file_get_contents($file)."\n";
+        }
+
+        return $source;
+    }
+
+    private static function normalize(string $code): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', $code));
     }
 
     /**

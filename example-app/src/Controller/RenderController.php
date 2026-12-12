@@ -80,6 +80,8 @@ final class RenderController
         $descriptor = $this->poliPage->render->document($this->input($request));
 
         return new JsonResponse([
+            // `id` is the key the demo page reads to unlock the calls that need a stored document.
+            'id' => $descriptor->documentId,
             'documentId' => $descriptor->documentId,
             'pageCount' => $descriptor->pageCount,
             'sizeBytes' => $descriptor->sizeBytes,

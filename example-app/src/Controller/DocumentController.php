@@ -71,7 +71,7 @@ final class DocumentController
                 'width' => $t->width,
                 'height' => $t->height,
                 'contentType' => $t->contentType,
-                'base64Bytes' => $t->data,
+                'data' => $t->data,
             ], $thumbnails),
         ]);
     }
@@ -109,7 +109,6 @@ final class DocumentController
         $pdf = $this->poliPage->render->pdf(new RenderInput(
             project: 'getting-started',
             template: 'does-not-exist',
-            // Why: poli-page/sdk encodes an empty PHP array as JSON [], not {}; one key keeps data an object.
             data: ['name' => 'Symfony'],
         ));
 

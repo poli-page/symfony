@@ -19,15 +19,13 @@ symfony serve
 
 ## Interactive demo (recommended)
 
-Open **http://127.0.0.1:8000/** — a single-page dashboard with one button per SDK feature:
+Open **http://127.0.0.1:8000/**: the shared Poli Page demo page (light and Midnight themes). Pick a call in the left column, edit its fields (`project`, `template`, `name`, or the thumbnail `width` and `format`), run it, and read the real code of its handler next to the result.
 
-- **§01 Render** — two buttons that render the welcome PDF / streamed PDF inline (no download).
-- **§02 Documents** — store a document, capture the ID, then the Get/Preview/Thumbnails/Delete buttons unlock. "Delete" clears state and re-locks them.
-- **§03 Filesystem** — streams the PDF to disk with `renderToFile()`.
-- **§04 Error handling** — renders the template `does-not-exist`, gets `404 TEMPLATE_NOT_FOUND` and shows the typed exception payload (`code`, `status`, `message`, `requestId`).
-- **§05 CLI** — copy-buttons for the two console commands (a browser can't shell out).
+- **Render**: `render->pdf()`, `render->pdfStream()` and `renderToFile()`.
+- **Documents**: store a document first; until then the calls that need one read "Needs a stored document". Get, Preview, Thumbnails and Delete follow, and Delete locks them again.
+- **Errors**: renders the template `does-not-exist` and shows the `404 TEMPLATE_NOT_FOUND` payload (`code`, `status`, `message`, `requestId`).
 
-PDFs render in an embedded viewer. JSON responses pretty-print. Errors flip the result panel red. Loading states are animated `· · ·`. Built with vanilla HTML/CSS/JS — no build step, no Twig.
+The page lists its calls from `public/demo-manifest.json`; each `code` there is copied from the handler's source, and `tests/Contract/ExampleAppDemoTest.php` checks it. The page itself (`public/poli-demo/`) is vendored, with a `STAMP.json` of the sha256 of each file; it is never edited here. The console commands are not on the page (a browser can't shell out): see Commands below.
 
 If you'd rather drive the routes manually (curl, scripts, integration tests), the JSON / PDF endpoints below are unchanged and still respond.
 
@@ -37,7 +35,7 @@ If you'd rather drive the routes manually (curl, scripts, integration tests), th
 |---|---|---|
 | 1. `render->pdf()` | `GET /render/pdf` | Returns the PDF as `application/pdf`. |
 | 2. `render->pdfStream()` | `GET /render/stream` | Same PDF but via PSR-7 stream + `StreamedResponse`. |
-| 4. `render->document()` | `POST /documents` | Stores the document, returns descriptor JSON. |
+| 4. `render->document()` | `POST /documents` | Stores the document, returns descriptor JSON (`id`, `documentId`, `pageCount`, …). |
 | 5. `documents->get(id)` | `GET /documents/{id}` | 302 to the presigned PDF URL. |
 | 6. `documents->thumbnails(id)` | `GET /documents/{id}/thumbnails` | Page thumbnails as base64 JSON. |
 | 7. `documents->preview(id)` | `GET /documents/{id}/preview` | Stored document's HTML preview. |
@@ -65,5 +63,5 @@ If you see a styled welcome PDF, the bundle + SDK + your API key all work end-to
 ## Architecture notes
 
 - `bootstrap.php` (required by both `public/index.php` and `bin/console` **before** `vendor/autoload_runtime.php`) loads the repo-root `.env`. It deliberately does not include `vendor/autoload.php` — pre-loading the autoloader breaks Symfony Runtime's first-call detection and the kernel silently never boots. There's a `// Why:` comment in the file; preserve it.
-- `src/Controller/DemoController.php` serves `templates/demo.html` verbatim via `file_get_contents`. No Twig dependency, no template compilation.
+- `src/Controller/DemoController.php` answers `/` with `public/poli-demo/index.html` and `/demo-manifest.json` with `public/demo-manifest.json`, verbatim via `file_get_contents` (the web server serves the files of `public/poli-demo/` itself). No Twig dependency, no template compilation.
 - The demo routes live in `src/Controller/RenderController.php` and `src/Controller/DocumentController.php`. The interactive demo UI calls them via `fetch()` — it does not duplicate any SDK logic.
