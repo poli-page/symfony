@@ -32,7 +32,7 @@ final class DocumentController
 
     /**
      * Demo step 5: documents->get(id) — fresh descriptor + presigned URL. A
-     * client that sends no Accept header (the API contract's case) or asks for
+     * client that sends no Accept header or asks for
      * text/html (a browser navigation) gets a 302 to the presigned URL. Any other
      * client, the demo page's fetch (its Accept is a wildcard) among them, gets the descriptor as
      * JSON: a fetch cannot follow a cross-origin redirect to the presigned URL

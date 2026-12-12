@@ -12,6 +12,7 @@ use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -303,7 +304,13 @@ final class ExampleAppDemoTest extends TestCase
 
     public function testGetRedirectsAClientThatSendsNoAcceptHeader(): void
     {
-        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]]);
+        // KernelBrowser always adds a default Accept (text/html...): the request
+        // must reach the kernel with the header removed to cover the null case.
+        $request = Request::create('/documents/doc_1');
+        $request->headers->remove('Accept');
+        self::assertNull($request->headers->get('Accept'));
+
+        $call = $this->call('GET', '/documents/doc_1', [self::renderResponses()[0]], request: $request);
 
         self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
         self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
@@ -393,10 +400,11 @@ final class ExampleAppDemoTest extends TestCase
     /**
      * @param list<array<string, mixed>> $responses the mock API's answers, one per request
      * @param array<string, string>      $server    the request's server parameters (headers as HTTP_*)
+     * @param Request|null               $request   a prepared request handed to the kernel as is, bypassing KernelBrowser's default headers
      *
      * @return array{response: Response, body: string, requests: list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}>}
      */
-    private function call(string $method, string $uri, array $responses, array $server = []): array
+    private function call(string $method, string $uri, array $responses, array $server = [], ?Request $request = null): array
     {
         $mock = new MockServer(json_decode(json_encode($responses, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
         try {
@@ -404,9 +412,13 @@ final class ExampleAppDemoTest extends TestCase
             $this->setEnv('POLI_PAGE_BASE_URL', $mock->origin);
             $kernel = self::bootExampleApp();
             try {
-                $client = new KernelBrowser($kernel);
-                $client->request($method, $uri, server: $server);
-                $response = $client->getResponse();
+                if (null !== $request) {
+                    $response = $kernel->handle($request);
+                } else {
+                    $client = new KernelBrowser($kernel);
+                    $client->request($method, $uri, server: $server);
+                    $response = $client->getResponse();
+                }
                 $body = $this->body($response);
             } finally {
                 $kernel->shutdown();
