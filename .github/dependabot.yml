@@ -1,69 +1,71 @@
+# Dependabot: bump only when forced, by the smallest step (same policy as
+# poli-page/poli-page .github/dependabot.yml, agreed 2026-12-15).
+#
+# - Version updates only for our own packages (`allow` below: the SDK, the API
+#   contract action). A newer third-party release alone opens nothing.
+# - Security updates still open for every dependency, at the lowest fixed
+#   version, grouped per ecosystem (`applies-to: security-updates`).
+# - End of support or a named need: add that dependency to the entry's `allow`
+#   with an `ignore` cap just above the target (e.g. `versions: ['>=3']`), let
+#   Dependabot open the PR, then remove both once it merges.
+# - Never `open-pull-requests-limit: 0`: it suppressed security PRs in
+#   poli-page/poli-page.
+
 version: 2
 updates:
-  # The bundle's Composer dependencies, poli-page/sdk among them.
   - package-ecosystem: composer
-    directory: "/"
+    directory: /
     schedule:
       interval: weekly
     commit-message:
-      prefix: "chore(deps)"
-    # Dependabot proposes a release only once it is 3 days old: a hijacked
-    # package is usually caught and pulled within that window. Security
-    # updates are exempt and still arrive at once.
+      prefix: chore(deps)
     cooldown:
       default-days: 3
-    # One PR for every minor and patch bump of this ecosystem (Dependabot
-    # writes the lockfile and closes the PRs a new one supersedes). A major
-    # gets its own PR so a breaking change can be reviewed and reverted alone.
+    allow:
+      - dependency-name: "*poli-page*"
+      - dependency-name: "*poli_page*"
+      - dependency-name: "*PoliPage*"
+      - dependency-name: "page.poli*"
     groups:
-      composer-minor-and-patch:
-        applies-to: version-updates
-        update-types:
-          - minor
-          - patch
-
-  # The example app's Composer dependencies.
+      security-composer:
+        applies-to: security-updates
+        patterns:
+          - "*"
   - package-ecosystem: composer
-    directory: "/example-app"
+    directory: /example-app
     schedule:
       interval: weekly
     commit-message:
-      prefix: "chore(deps)"
-    # Dependabot proposes a release only once it is 3 days old: a hijacked
-    # package is usually caught and pulled within that window. Security
-    # updates are exempt and still arrive at once.
+      prefix: chore(deps)
     cooldown:
       default-days: 3
-    # One PR for every minor and patch bump of this ecosystem (Dependabot
-    # writes the lockfile and closes the PRs a new one supersedes). A major
-    # gets its own PR so a breaking change can be reviewed and reverted alone.
+    allow:
+      - dependency-name: "*poli-page*"
+      - dependency-name: "*poli_page*"
+      - dependency-name: "*PoliPage*"
+      - dependency-name: "page.poli*"
     groups:
-      composer-minor-and-patch:
-        applies-to: version-updates
-        update-types:
-          - minor
-          - patch
-
-  # GitHub Actions in .github/workflows/*.yml.
+      security-composer:
+        applies-to: security-updates
+        patterns:
+          - "*"
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: /
     schedule:
-      # Daily: a new API contract version (poli-page/api-contract) arrives as a PR the next day.
       interval: daily
-    # Other action bumps wait 3 days after their release; the contract does not.
     cooldown:
       default-days: 3
       exclude:
-        - "poli-page/api-contract"
+        - poli-page/api-contract
     commit-message:
-      prefix: "chore(ci)"
+      prefix: chore(ci)
+    allow:
+      - dependency-name: "poli-page/*"
     groups:
-      # The API contract gets PRs of its own: its CI shows what the API change breaks.
       api-contract:
         patterns:
-          - "poli-page/api-contract"
-      actions:
+          - poli-page/api-contract
+      security-github-actions:
+        applies-to: security-updates
         patterns:
           - "*"
-        exclude-patterns:
-          - "poli-page/api-contract"
