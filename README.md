@@ -250,7 +250,7 @@ composer ci            # php-cs-fixer, PHPStan and the unit tests
 
 ### Contract tests
 
-`tests/Contract/ImplContractTest.php` runs the integration cases of the Poli Page API contract (`impl.*` in [poli-page/api-contract](https://github.com/poli-page/api-contract)) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `.github/workflows/ci.yml`. Locally:
+`tests/Contract/ImplContractTest.php` runs the integration cases of the Poli Page API contract (`impl.*` in [poli-page/api-contract](https://github.com/poli-page/api-contract)) against the example app, with its SDK pointed at a local mock API. CI runs them against the contract version pinned in `api-contract.pin`. Locally:
 
 ```bash
 POLI_CONTRACT=/path/to/contract.json vendor/bin/phpunit --testsuite=contract
