@@ -6,10 +6,9 @@
 #
 # The bundle shares its major.minor with the Poli Page API, and integration
 # 0.N requires poli-page/sdk 0.N.x. This script:
-#   - reads the contract commit pinned in .github/workflows/ci.yml (never its
-#     `# vX.Y.Z` comment), lists the contract repository's tags, and fails
-#     unless that commit carries a stable tag vX.Y.Z with the release's
-#     major.minor;
+#   - reads the contract commit pinned in api-contract.pin (never its `vX.Y.Z`
+#     label), lists the contract repository's tags, and fails unless that
+#     commit carries a stable tag vX.Y.Z with the release's major.minor;
 #   - fails unless composer.json and example-app/composer.json require
 #     poli-page/sdk as ^X.Y or ^X.Y.Z with the release's major.minor.
 # Patch numbers are free.
@@ -20,7 +19,6 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORKFLOW="$REPO_ROOT/.github/workflows/ci.yml"
 REMOTE="${API_CONTRACT_REMOTE:-https://github.com/poli-page/api-contract.git}"
 
 fail() { echo "check-release-versions: $1" >&2; exit 1; }
@@ -47,8 +45,9 @@ for manifest in composer.json example-app/composer.json; do
 done
 echo "poli-page/sdk ^$release_minor is required, matching release v$version"
 
-contract_sha="$(sed -n 's|.*uses: poli-page/api-contract@\([0-9a-f]\{40\}\).*|\1|p' "$WORKFLOW" | head -n 1)"
-[ -n "$contract_sha" ] || fail "no poli-page/api-contract pin found in .github/workflows/ci.yml"
+# The first line of api-contract.pin: "<40-hex commit> vX.Y.Z", read by every workflow that runs the contract.
+contract_sha="$(sed -n '1s/^\([0-9a-f]\{40\}\) v[0-9][0-9A-Za-z.-]*$/\1/p' "$REPO_ROOT/api-contract.pin" 2>/dev/null || true)"
+[ -n "$contract_sha" ] || fail "api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'"
 
 tags="$(git ls-remote --tags "$REMOTE")" || fail "cannot list the tags of $REMOTE"
 
