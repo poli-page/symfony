@@ -1,7 +1,7 @@
 {
 	"framework": "Symfony",
 	"package": "poli-page/sdk",
-	"version": "0.19.0",
+	"version": "dev-main",
 	"docs": "https://poli-page.github.io/symfony/",
 	"calls": [
 		{
@@ -35,6 +35,26 @@
 			"code": "renderToFile($this->poliPage, $this->input($request), $output);"
 		},
 		{
+			"id": "render-preview",
+			"group": "Render",
+			"label": "Preview the HTML",
+			"call": "render->preview()",
+			"method": "GET",
+			"route": "/render/preview",
+			"fields": ["project", "template", "name"],
+			"code": "$result = $this->poliPage->render->preview($this->input($request));"
+		},
+		{
+			"id": "auth-whoami",
+			"group": "Render",
+			"label": "Who am I",
+			"call": "auth->whoami()",
+			"method": "GET",
+			"route": "/me",
+			"fields": [],
+			"code": "$identity = $this->poliPage->auth->whoami();"
+		},
+		{
 			"id": "documents-store",
 			"group": "Documents",
 			"label": "Store a document",
@@ -66,6 +86,28 @@
 			"fields": [],
 			"needsDocument": true,
 			"code": "$result = $this->poliPage->documents->preview($id);"
+		},
+		{
+			"id": "documents-proof",
+			"group": "Documents",
+			"label": "Get the proof",
+			"call": "documents->proof()",
+			"method": "GET",
+			"route": "/documents/{id}/proof",
+			"fields": [],
+			"needsDocument": true,
+			"code": "$result = $this->poliPage->documents->proof($id);"
+		},
+		{
+			"id": "documents-verify",
+			"group": "Documents",
+			"label": "Verify the PDF hash",
+			"call": "documents->verify()",
+			"method": "GET",
+			"route": "/documents/{id}/verify",
+			"fields": [],
+			"needsDocument": true,
+			"code": "$result = $this->poliPage->documents->verify($descriptor->sha256);"
 		},
 		{
 			"id": "documents-thumbnails",

@@ -4,9 +4,13 @@ All notable changes to `poli-page/symfony` are documented here. Format follows [
 
 ## [Unreleased]
 
+### Added
+- Example app: `GET /render/preview` (`render->preview()`), `GET /documents/{id}/proof` (`documents->proof()`), `GET /documents/{id}/verify` (`documents->get()` then `documents->verify()` with the document's SHA-256; 409 `NO_HASH` when it has none) and `GET /me` (`auth->whoami()`), as the API contract's `impl.render-preview`, `impl.documents-proof`, `impl.documents-verify` and `impl.auth-whoami` cases ask.
+
 ### Changed
+- `poli-page/sdk` moves to sdk-php `main` at commit `72de9cdde7fcbcc3d43f0973f7f83926892cd06a` (recorded in the new `sdk.pin`): `composer.json` and `example-app/composer.json` require `dev-main#72de9cd…`. `api-contract.pin` moves to that commit's contract, `ab0bcbe473f2729e0a66cf27a831dd6ea5096c50 v0.26.0-dev.1` (was `83883283… v0.23.0`). The bundle needs no code change: the SDK's additions (`deleteAfter` and `storage` on documents, `auth->whoami()`, `documents->proof()` and `verify()`, `render->preview()`) are not used by it.
+- Contract test harness: an expected request may carry `json`, the body the SDK must send.
 - Example app: `GET /` now serves the shared Poli Page demo page (`public/poli-demo/`), fed by `public/demo-manifest.json`, with the code of each handler shown next to its result. `POST /documents` also answers the stored document as `id`, and each thumbnail's bytes are `data` (was `base64Bytes`), as the page reads them. `GET /documents/{id}` answers the descriptor as JSON (`id`, `documentId`, `presignedPdfUrl`, …) unless the client sends no `Accept` header or asks for `text/html`, which still get the 302 to the presigned URL: the page's `fetch` cannot follow that redirect cross-origin.
-- Requires `poli-page/sdk` 0.19 (`^0.19.0`), in the bundle and the example app. SDK 0.18 and 0.19 only add API error codes and document integrity proof methods; the bundle uses none of them, so it needs no code change. CI still pins the API contract v0.17.0 until the 0.19 release pins v0.19.0; until then `main` cannot be released (see `RELEASING.md`).
 
 ## [0.17.0] - 2026-12-01
 
