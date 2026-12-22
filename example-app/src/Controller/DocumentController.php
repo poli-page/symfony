@@ -106,6 +106,53 @@ final class DocumentController
     }
 
     /**
+     * Demo step 7b: documents->proof(id) — the signed proof of the document's generation.
+     * The SDK does not check the JWS signature: verify it against the API's JWKS.
+     */
+    #[Route('/documents/{id}/proof', name: 'document_proof', methods: ['GET'])]
+    public function proof(string $id): JsonResponse
+    {
+        $result = $this->poliPage->documents->proof($id);
+        $proof = $result->proof;
+
+        return new JsonResponse([
+            'jws' => $result->jws,
+            'state' => $proof->document->state,
+            'pdfSha256' => $proof->hashes->pdfSha256,
+            'dataSha256' => $proof->hashes->dataSha256,
+            'engineVersion' => $proof->engineVersion,
+            'issuedAt' => $proof->iat,
+        ], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    /**
+     * Demo step 7c: documents->verify(sha256) — finds the stored documents whose PDF has the
+     * hash of this document. A document with no recorded hash answers 409.
+     */
+    #[Route('/documents/{id}/verify', name: 'document_verify', methods: ['GET'])]
+    public function verify(string $id): JsonResponse
+    {
+        $descriptor = $this->poliPage->documents->get($id);
+        if (null === $descriptor->sha256) {
+            return new JsonResponse(['code' => 'NO_HASH', 'message' => 'the document has no recorded SHA-256', 'status' => Response::HTTP_CONFLICT], Response::HTTP_CONFLICT);
+        }
+
+        $result = $this->poliPage->documents->verify($descriptor->sha256);
+
+        return new JsonResponse([
+            'sha256' => $descriptor->sha256,
+            'matches' => array_map(static fn ($m) => [
+                'documentId' => $m->documentId,
+                'state' => $m->state,
+                'environment' => $m->environment,
+                'projectSlug' => $m->projectSlug,
+                'templateSlug' => $m->templateSlug,
+                'createdAt' => $m->createdAt,
+            ], $result->matches),
+        ], headers: ['Cache-Control' => 'private, no-store']);
+    }
+
+    /**
      * Demo step 8: documents->delete(id).
      */
     #[Route('/documents/{id}', name: 'document_delete', methods: ['DELETE'])]

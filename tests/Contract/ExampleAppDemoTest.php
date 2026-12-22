@@ -198,7 +198,9 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame('Symfony', $manifest['framework']);
         self::assertSame('poli-page/sdk', $manifest['package']);
-        self::assertSame(ltrim($composer['require']['poli-page/sdk'], '^~'), $manifest['version']);
+        // The SDK is required from sdk-php's main at the commit named in sdk.pin: `dev-main#<commit>`.
+        self::assertSame(ltrim((string) preg_replace('/#.*$/', '', $composer['require']['poli-page/sdk']), '^~'), $manifest['version']);
+        self::assertSame('dev-main#'.trim((string) file_get_contents(self::APP.'/../sdk.pin')), $composer['require']['poli-page/sdk']);
         self::assertSame('https://poli-page.github.io/symfony/', $manifest['docs']);
     }
 
@@ -314,6 +316,84 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(302, $call['response']->getStatusCode(), $call['body']);
         self::assertStringEndsWith('/pdf/doc_1', (string) $call['response']->headers->get('Location'));
+    }
+
+    public function testThePreviewRouteAnswersTheRenderedHtml(): void
+    {
+        $call = $this->call('GET', '/render/preview?name=Ada', [
+            ['status' => 200, 'headers' => ['Content-Type' => 'text/html; charset=utf-8', 'X-Document-Page-Count' => '1'], 'text' => '<p>Ada</p>'],
+        ]);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        self::assertSame('<p>Ada</p>', $call['body']);
+        self::assertSame('POST /v1/preview', $call['requests'][0]['method'].' '.$call['requests'][0]['target']);
+        self::assertSame(['name' => 'Ada'], json_decode($call['requests'][0]['body'], true)['data'] ?? null);
+    }
+
+    public function testTheProofRouteAnswersTheJwsAndTheHashes(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/proof', [
+            ['status' => 200, 'json' => [
+                'jws' => 'a.b.c',
+                'proof' => [
+                    'iss' => 'https://api.poli.page', 'iat' => 1796380000, 'type' => 'poli-page.document-proof', 'version' => 1,
+                    'document' => ['id' => 'doc_1', 'organizationId' => 'org_1', 'projectId' => null, 'projectSlug' => null, 'templateSlug' => null, 'environment' => 'sandbox', 'createdAt' => '2026-01-01T00:00:00Z', 'pageCount' => 1, 'sizeBytes' => 8, 'format' => 'A4', 'state' => 'available'],
+                    'hashes' => ['pdfSha256' => str_repeat('a', 64), 'dataSha256' => null, 'bundleHash' => null],
+                    'engineVersion' => '0.18.0',
+                ],
+            ]],
+        ]);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        $body = json_decode($call['body'], true);
+        self::assertSame('a.b.c', $body['jws'] ?? null, $call['body']);
+        self::assertSame('available', $body['state'] ?? null, $call['body']);
+        self::assertSame(str_repeat('a', 64), $body['pdfSha256'] ?? null, $call['body']);
+        self::assertSame('/v1/documents/doc_1/proof', $call['requests'][0]['target']);
+    }
+
+    public function testTheVerifyRouteSendsTheHashOfTheDocument(): void
+    {
+        $hash = str_repeat('b', 64);
+        $descriptor = [...self::renderResponses()[0]['json'], 'sha256' => $hash];
+        $call = $this->call('GET', '/documents/doc_1/verify', [
+            ['status' => 200, 'json' => $descriptor],
+            ['status' => 200, 'json' => ['matches' => [['documentId' => 'doc_1', 'projectSlug' => null, 'templateSlug' => null, 'environment' => 'sandbox', 'createdAt' => '2026-01-01T00:00:00Z', 'state' => 'available']]]],
+        ]);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        $body = json_decode($call['body'], true);
+        self::assertSame($hash, $body['sha256'] ?? null, $call['body']);
+        self::assertSame('doc_1', $body['matches'][0]['documentId'] ?? null, $call['body']);
+        self::assertSame(['sha256' => $hash], json_decode($call['requests'][1]['body'], true));
+    }
+
+    public function testTheVerifyRouteAnswers409ForADocumentWithoutAHash(): void
+    {
+        $call = $this->call('GET', '/documents/doc_1/verify', [self::renderResponses()[0]]);
+
+        self::assertSame(409, $call['response']->getStatusCode(), $call['body']);
+        self::assertSame('NO_HASH', json_decode($call['body'], true)['code'] ?? null, $call['body']);
+        self::assertCount(1, $call['requests']);
+    }
+
+    public function testTheWhoamiRouteAnswersTheKeyAndTheOrganization(): void
+    {
+        $call = $this->call('GET', '/me', [
+            ['status' => 200, 'json' => [
+                'auth' => ['mode' => 'api-key', 'keyType' => 'standard', 'environment' => 'sandbox', 'role' => null, 'expiresAt' => null, 'projects' => null, 'serviceAccount' => null],
+                'key' => ['id' => 'key_1', 'name' => 'Billing', 'prefix' => 'pp_sandbox_', 'preview' => 'pp_sandbox_3f9a...d7e8', 'createdAt' => '2026-01-01T00:00:00Z', 'lastUsedAt' => null],
+                'org' => ['id' => 'org_1', 'slug' => 'acme', 'name' => 'Acme', 'tier' => 'pro', 'lifecycleStatus' => 'active'],
+                'user' => null,
+            ]],
+        ]);
+
+        self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
+        $body = json_decode($call['body'], true);
+        self::assertSame('api-key', $body['mode'] ?? null, $call['body']);
+        self::assertSame('Billing', $body['key']['name'] ?? null, $call['body']);
+        self::assertSame('acme', $body['org']['slug'] ?? null, $call['body']);
+        self::assertSame('/v1/me', $call['requests'][0]['target']);
     }
 
     public function testThumbnailsAnswerTheDataTheKitReads(): void

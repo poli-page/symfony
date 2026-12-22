@@ -92,6 +92,17 @@ final class RenderController
     }
 
     /**
+     * Demo step 4b: render->preview() — the rendered HTML, without storing a document.
+     */
+    #[Route('/render/preview', name: 'render_preview', methods: ['GET'])]
+    public function preview(Request $request): Response
+    {
+        $result = $this->poliPage->render->preview($this->input($request));
+
+        return $this->factory->preview($result);
+    }
+
+    /**
      * The demo's input: the query's `project`, `template` and `name` (the
      * `data.name` field), each defaulting when absent or empty.
      */
