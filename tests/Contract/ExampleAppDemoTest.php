@@ -200,7 +200,9 @@ final class ExampleAppDemoTest extends TestCase
         self::assertSame('poli-page/sdk', $manifest['package']);
         // The SDK is required from sdk-php's main at the commit named in sdk.pin: `dev-main#<commit>`.
         self::assertSame(ltrim((string) preg_replace('/#.*$/', '', $composer['require']['poli-page/sdk']), '^~'), $manifest['version']);
-        self::assertSame('dev-main#'.trim((string) file_get_contents(self::APP.'/../sdk.pin')), $composer['require']['poli-page/sdk']);
+        $pin = 'dev-main#'.trim((string) file_get_contents(self::APP.'/../sdk.pin'));
+        self::assertSame($pin, $composer['require']['poli-page/sdk']);
+        self::assertSame($pin, json_decode((string) file_get_contents(self::APP.'/../composer.json'), true)['require']['poli-page/sdk']);
         self::assertSame('https://poli-page.github.io/symfony/', $manifest['docs']);
     }
 

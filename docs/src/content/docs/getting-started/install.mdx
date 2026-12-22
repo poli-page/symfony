@@ -3,13 +3,13 @@ title: Install
 description: Install poli-page/symfony with Composer, register the bundle and set POLI_PAGE_API_KEY.
 ---
 
-`poli-page/symfony` is published on Packagist. It wraps the [Poli Page PHP SDK](https://packagist.org/packages/poli-page/sdk), which Composer installs with it, and adds an autowireable client, a response factory, a console command, Symfony events and an exception listener.
+`poli-page/symfony` is published on Packagist. It wraps the [Poli Page PHP SDK](https://packagist.org/packages/poli-page/sdk), which Composer installs with it (see the requirements below for the `main` branch), and adds an autowireable client, a response factory, a console command, Symfony events and an exception listener.
 
 ## Requirements
 
 - PHP 8.3 or later.
 - Symfony 6.4 LTS or 7.x.
-- `poli-page/sdk` `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit>`, API contract v0.26.0-dev.1); the released bundle 0.17.x requires 0.17.x. Composer installs it with the bundle.
+- `poli-page/sdk` `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit>`, API contract v0.26.0-dev.1); the released bundle 0.17.x requires 0.17.x and installs normally. Composer honours `dev-main` and the `#<commit>` reference only in the root package, so a project that installs the bundle from `main` must itself require `poli-page/sdk:dev-main#<commit of sdk.pin>` (or set `minimum-stability` to `dev`).
 - A Poli Page API key from [app.poli.page](https://app.poli.page).
 
 CI runs the unit and contract tests on PHP 8.3 and 8.4, against Symfony 6.4 and 7.
