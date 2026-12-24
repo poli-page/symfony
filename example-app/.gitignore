@@ -4,6 +4,7 @@
 /var/
 /composer.lock
 /config/reference.php
+/config/schema.json
 *.pdf
 *.html
 !public/poli-demo/*.html

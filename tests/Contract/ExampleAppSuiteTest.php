@@ -23,16 +23,15 @@ final class ExampleAppSuiteTest extends TestCase
             $this->setEnv($name, $dir);
         }
 
-        $process = proc_open([
+        $command = [
             \PHP_BINARY, self::ROOT.'/vendor/bin/phpunit',
             '--configuration', self::ROOT.'/example-app/phpunit.xml.dist',
             '--bootstrap', self::ROOT.'/tests/Fixtures/example-app-bootstrap.php',
-            '--do-not-cache-result', '--fail-on-empty-test-suite',
-        ], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
-        self::assertIsResource($process);
-        $output = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
+            // Not in example-app/: removed with the run's other temporary files.
+            '--cache-directory', self::$varDir.'/phpunit', '--fail-on-empty-test-suite',
+        ];
+        exec(implode(' ', array_map('escapeshellarg', $command)).' 2>&1', $output, $status);
 
-        self::assertSame(0, proc_close($process), $output);
+        self::assertSame(0, $status, implode("\n", $output));
     }
 }
