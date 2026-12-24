@@ -29,7 +29,7 @@ use Throwable;
  * The contract repo's `check-consumer.py manifest`, downloaded at the commit
  * api-contract.pin names, checks that the calls of the app's demo manifest are
  * the contract's `implDemo`, plus renderToFile and the error one, both ways.
- * It needs python3.
+ * It needs python3 and network access.
  */
 final class ImplContractTest extends TestCase
 {
@@ -52,6 +52,8 @@ final class ImplContractTest extends TestCase
 
     /** @var array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>|null */
     private static ?array $contract = null;
+
+    private static ?string $checkScript = null;
 
     /** @var list<string> the ids of the cases that passed */
     private static array $passed = [];
@@ -136,6 +138,35 @@ final class ImplContractTest extends TestCase
         self::assertSame([1, $extended.": not in the contract: documents->list() GET /documents\n"], $result);
     }
 
+    public function testAFailedScriptDownloadIsRetried(): void
+    {
+        $mock = new MockServer([(object) ['status' => 503], (object) ['status' => 200, 'text' => 'the script']]);
+        try {
+            $script = self::download($mock->origin.'/check-consumer.py');
+        } finally {
+            $recording = $mock->stop();
+        }
+
+        self::assertSame('the script', $script);
+        self::assertCount(2, $recording['requests']);
+    }
+
+    public function testAScriptDownloadThatKeepsFailingSaysWhy(): void
+    {
+        $mock = new MockServer(array_fill(0, 3, (object) ['status' => 404]));
+        try {
+            self::download($mock->origin.'/check-consumer.py');
+            $message = '';
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        } finally {
+            $recording = $mock->stop();
+        }
+
+        self::assertStringContainsString('404', $message);
+        self::assertCount(3, $recording['requests']);
+    }
+
     /**
      * @return array{int, string} the exit code of `check-consumer.py manifest` and what it printed
      */
@@ -143,10 +174,7 @@ final class ImplContractTest extends TestCase
     {
         $commit = strtok((string) file_get_contents(__DIR__.'/../../api-contract.pin'), ' ');
         $url = 'https://raw.githubusercontent.com/poli-page/api-contract/'.$commit.'/check-consumer.py';
-        $script = @file_get_contents($url);
-        if (false === $script) {
-            throw new RuntimeException('Cannot download '.$url);
-        }
+        $script = self::$checkScript ??= self::download($url);
         $process = proc_open(['python3', '-', 'manifest', $manifest], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
         if (!is_resource($process) || !is_resource($pipes[0] ?? null) || !is_resource($pipes[1] ?? null)) {
             throw new RuntimeException('Cannot start python3');
@@ -157,6 +185,21 @@ final class ImplContractTest extends TestCase
         fclose($pipes[1]);
 
         return [proc_close($process), $output];
+    }
+
+    private static function download(string $url): string
+    {
+        for ($attempt = 1;; ++$attempt) {
+            error_clear_last();
+            $content = @file_get_contents($url);
+            if (false !== $content) {
+                return $content;
+            }
+            if (3 === $attempt) {
+                throw new RuntimeException('Cannot download '.$url.': '.(error_get_last()['message'] ?? 'unknown error'));
+            }
+            sleep($attempt);
+        }
     }
 
     /**
