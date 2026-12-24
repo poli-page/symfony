@@ -21,6 +21,10 @@ import { withTheme } from './src/preset/theme/with-theme.js';
 // site's `customCss` and drops the preset's own `styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
 
+// The pages embed their PHP snippets from the contract-tested example app
+// (`import x from '@example/...?raw'`, cut with src/snippet.js).
+const exampleRoot = fileURLToPath(new URL('../example-app', import.meta.url));
+
 // This site has no home page (`/` redirects to the Install page, see `redirects`
 // below), so the integration profile's `index.mdx` is not required here. The
 // requirement is dropped here, in this config, rather than in the vendored preset,
@@ -48,7 +52,7 @@ export default defineConfig({
   redirects: { '/': '/symfony/getting-started/install/' },
   vite: {
     resolve: {
-      alias: { '@preset': presetRoot },
+      alias: { '@preset': presetRoot, '@example': exampleRoot },
     },
   },
   markdown: {

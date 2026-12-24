@@ -13,7 +13,10 @@ use PoliPage\Internal\Version;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -122,6 +125,47 @@ final class ExampleAppDemoTest extends TestCase
         self::assertSame(404, $call['response']->getStatusCode());
         self::assertSame('TEMPLATE_NOT_FOUND', json_decode($call['body'], true)['code'] ?? null, $call['body']);
         self::assertSame('does-not-exist', json_decode($call['requests'][0]['body'], true)['template']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string}> the mock API's answer to each attempt, the attempts, the message
+     */
+    public static function commandErrors(): iterable
+    {
+        $error = static fn (int $status, string $code): array => ['status' => $status, 'headers' => ['Retry-After' => '0'], 'json' => ['error' => $code, 'detail' => 'detail of '.$code]];
+
+        yield 'bad key' => [$error(401, 'INVALID_API_KEY'), 1, 'check POLI_PAGE_API_KEY'];
+        yield 'rate limit' => [$error(429, 'RATE_LIMIT_EXCEEDED'), 3, 'try again shortly'];
+        yield 'rejected data' => [$error(400, 'VALIDATION_ERROR'), 1, 'Template or data rejected: detail of VALIDATION_ERROR'];
+        yield 'no answer' => [['fault' => 'drop'], 3, 'Poli Page is unreachable'];
+        yield 'any other error' => [$error(404, 'TEMPLATE_NOT_FOUND'), 1, 'TEMPLATE_NOT_FOUND: detail of TEMPLATE_NOT_FOUND'];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     */
+    #[DataProvider('commandErrors')]
+    public function testTheRenderToFileCommandReportsAnSdkError(array $answer, int $attempts, string $message): void
+    {
+        $mock = new MockServer(json_decode(json_encode(array_fill(0, $attempts, $answer), \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
+        try {
+            $this->setEnv('POLI_PAGE_API_KEY', self::API_KEY);
+            $this->setEnv('POLI_PAGE_BASE_URL', $mock->origin);
+            $kernel = self::bootExampleApp();
+            try {
+                $command = new CommandTester((new Application($kernel))->find('app:demo:render-to-file'));
+                $status = $command->execute([]);
+            } finally {
+                $kernel->shutdown();
+            }
+        } finally {
+            $recording = $mock->stop();
+        }
+
+        self::assertSame(Command::FAILURE, $status);
+        // The error block wraps long lines.
+        self::assertStringContainsString($message, self::normalize($command->getDisplay()));
+        self::assertCount($attempts, $recording['requests']);
     }
 
     /**

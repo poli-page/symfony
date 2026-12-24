@@ -20,6 +20,7 @@ use function PoliPage\renderToFile;
 #[AsController]
 final class RenderController
 {
+    // #region pdf
     public function __construct(
         private readonly PoliPage $poliPage,
         private readonly PoliPageResponseFactory $factory,
@@ -39,7 +40,9 @@ final class RenderController
 
         return $this->factory->bytes($pdf, $input->template.'.pdf');
     }
+    // #endregion pdf
 
+    // #region stream
     /**
      * Demo step 2: render->pdfStream() — get a PSR-7 stream of PDF bytes.
      */
@@ -51,6 +54,7 @@ final class RenderController
 
         return $this->factory->stream($stream, $input->template.'-streamed.pdf');
     }
+    // #endregion stream
 
     /**
      * Demo step 3: renderToFile() — stream the PDF straight to disk, memory-bounded.
@@ -99,6 +103,7 @@ final class RenderController
         return $this->factory->preview($result);
     }
 
+    // #region input
     /**
      * The demo's input: the query's `project`, `template` and `name` (the
      * `data.name` field), each defaulting when absent or empty.
@@ -118,4 +123,5 @@ final class RenderController
 
         return '' === $value ? $default : $value;
     }
+    // #endregion input
 }

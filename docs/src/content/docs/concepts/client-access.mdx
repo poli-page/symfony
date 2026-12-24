@@ -3,17 +3,18 @@ title: Client access
 description: Reach the Poli Page client from Symfony through autowiring, the poli_page.client service id or the container.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import accountController from '@example/src/Controller/AccountController.php?raw';
+import renderToFileCommand from '@example/src/Command/RenderToFileCommand.php?raw';
+import { region } from '../../../snippet.js';
+
 The bundle registers one SDK client, `PoliPage\PoliPage`, as the public service `poli_page.client`, aliased under its class name. The client exposes `render` and `documents` as public properties, and every access path below returns that same instance, built from the `poli_page` config.
 
 ## Autowiring
 
 Type-hint `PoliPage\PoliPage` in a controller, command, message handler or any service the container builds, then use `$poliPage->render` and `$poliPage->documents`:
 
-```php
-use PoliPage\PoliPage;
-
-public function __construct(private readonly PoliPage $poliPage) {}
-```
+<Code code={accountController} lang="php" title="example-app/src/Controller/AccountController.php" />
 
 `PoliPage\Symfony\Http\PoliPageResponseFactory` is autowireable the same way, under its class name.
 
@@ -33,27 +34,9 @@ The client and the response factory (`poli_page.response_factory`) are public se
 
 ## Example
 
-```php
-// src/Billing/InvoiceRenderer.php
-namespace App\Billing;
+A class that is not a controller autowires the client the same way, here a console command:
 
-use PoliPage\PoliPage;
-use PoliPage\RenderInput;
-
-final class InvoiceRenderer
-{
-    public function __construct(private readonly PoliPage $poliPage) {}
-
-    public function render(string $number): string
-    {
-        return $this->poliPage->render->pdf(new RenderInput(
-            project: 'billing',
-            template: 'invoice',
-            data: ['invoiceNumber' => $number],
-        ));
-    }
-}
-```
+<Code code={region(renderToFileCommand, 'command')} lang="php" title="example-app/src/Command/RenderToFileCommand.php" />
 
 ## See also
 

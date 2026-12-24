@@ -30,6 +30,7 @@ final class DocumentController
     ) {
     }
 
+    // #region redirect
     /**
      * Demo step 5: documents->get(id) — fresh descriptor + presigned URL. A
      * client that sends no Accept header or asks for
@@ -58,6 +59,7 @@ final class DocumentController
             'presignedPdfUrl' => $descriptor->presignedPdfUrl,
         ], headers: ['Cache-Control' => 'private, no-store']);
     }
+    // #endregion redirect
 
     /**
      * Demo step 6: documents->thumbnails(id, opts). The query's `width`
@@ -85,6 +87,7 @@ final class DocumentController
         return new JsonResponse($thumbnails);
     }
 
+    // #region preview
     /**
      * Demo step 7: documents->preview(id).
      */
@@ -95,6 +98,7 @@ final class DocumentController
 
         return $this->factory->preview($result);
     }
+    // #endregion preview
 
     /**
      * Demo step 7b: documents->proof(id) — the signed proof of the document's generation.

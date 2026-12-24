@@ -3,6 +3,11 @@ title: Responses
 description: Answer PDFs, streamed PDFs, HTML previews and document redirects from Symfony controllers with PoliPageResponseFactory.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import renderController from '@example/src/Controller/RenderController.php?raw';
+import documentController from '@example/src/Controller/DocumentController.php?raw';
+import { region } from '../../../snippet.js';
+
 `PoliPage\Symfony\Http\PoliPageResponseFactory` builds the HTTP answers for the four things a controller returns: PDF bytes, a streamed PDF, an HTML preview of a stored document, and a redirect to a stored document. Autowire it into your controller.
 
 Every response sets `Cache-Control: private, no-store`. The PDF responses also set `X-Content-Type-Options: nosniff`.
@@ -34,50 +39,17 @@ The factory rewinds a seekable stream and reads the first chunk before it return
 
 ## Example
 
-```php
-// src/Controller/InvoiceController.php
-namespace App\Controller;
+The example app's controllers autowire the factory as `$this->factory`. `GET /render/stream` streams the PDF:
 
-use PoliPage\PoliPage;
-use PoliPage\RenderInput;
-use PoliPage\Symfony\Http\PoliPageResponseFactory;
-use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\Routing\Attribute\Route;
+<Code code={region(renderController, 'stream')} lang="php" title="example-app/src/Controller/RenderController.php" />
 
-final class InvoiceController
-{
-    public function __construct(
-        private readonly PoliPage $poliPage,
-        private readonly PoliPageResponseFactory $factory,
-    ) {}
+`GET /documents/{id}` redirects a browser to the stored document, and answers its descriptor as JSON to other clients:
 
-    #[Route('/invoices/{id}/pdf', methods: ['GET'])]
-    public function pdf(string $id): StreamedResponse
-    {
-        $stream = $this->poliPage->render->pdfStream(new RenderInput(
-            project: 'billing',
-            template: 'invoice',
-            data: ['invoiceNumber' => $id],
-        ));
+<Code code={region(documentController, 'redirect')} lang="php" title="example-app/src/Controller/DocumentController.php" />
 
-        return $this->factory->stream($stream, "invoice-{$id}.pdf", inline: true);
-    }
+`GET /documents/{id}/preview` answers its HTML:
 
-    #[Route('/documents/{documentId}/preview', methods: ['GET'])]
-    public function preview(string $documentId): Response
-    {
-        return $this->factory->preview($this->poliPage->documents->preview($documentId));
-    }
-
-    #[Route('/documents/{documentId}/download', methods: ['GET'])]
-    public function download(string $documentId): RedirectResponse
-    {
-        return $this->factory->documentRedirect($this->poliPage->documents->get($documentId));
-    }
-}
-```
+<Code code={region(documentController, 'preview')} lang="php" title="example-app/src/Controller/DocumentController.php" />
 
 ## See also
 
