@@ -1,0 +1,4 @@
+poli_page:
+    http_client: App\Tests\FakeHttpClient
+    retries:
+        max_retries: 0

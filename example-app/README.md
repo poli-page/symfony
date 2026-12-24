@@ -62,9 +62,19 @@ open welcome.pdf
 
 If you see a styled welcome PDF, the bundle + SDK + your API key all work end-to-end.
 
+## Tests
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+The tests in `tests/` call no API and need no key: in the `test` environment the bundle's client gets `tests/FakeHttpClient.php` as its HTTP client (`config/packages/test/poli_page.yaml`).
+
 ## Architecture notes
 
-- The bundle's README and docs pages take their PHP code from this app; the `// #region` comments mark what a page shows.
+- The bundle's README and docs pages take their PHP code from this app: whole files, or the parts the `// #region` comments mark.
 - `bootstrap.php` (required by both `public/index.php` and `bin/console` **before** `vendor/autoload_runtime.php`) loads the repo-root `.env`. It deliberately does not include `vendor/autoload.php` — pre-loading the autoloader breaks Symfony Runtime's first-call detection and the kernel silently never boots. There's a `// Why:` comment in the file; preserve it.
 - `src/Controller/DemoController.php` answers `/` with `public/poli-demo/index.html` and `/demo-manifest.json` with `public/demo-manifest.json`, verbatim via `file_get_contents` (the web server serves the files of `public/poli-demo/` itself). No Twig dependency, no template compilation.
+- `src/EventListener/PoliPageLogger.php` logs each retry and each failure the bundle dispatches as an event.
 - The demo routes live in `src/Controller/RenderController.php`, `src/Controller/DocumentController.php` and `src/Controller/AccountController.php`. The interactive demo UI calls them via `fetch()` — it does not duplicate any SDK logic.

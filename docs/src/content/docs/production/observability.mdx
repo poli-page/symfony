@@ -3,6 +3,9 @@ title: Observability
 description: Log and trace Poli Page retries and failures from Symfony listeners with the PoliPageRetryEvent and PoliPageErrorEvent events.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import poliPageLogger from '@example/src/EventListener/PoliPageLogger.php?raw';
+
 The bundle forwards the SDK's `onRetry` and `onError` hooks onto Symfony's EventDispatcher. They are the integration's observability hooks: listen to them to log, count or trace what the client does behind your routes.
 
 ## The events
@@ -22,40 +25,9 @@ Set `on_retry` or `on_error` in `config/packages/poli_page.yaml` to the id of a 
 
 ## Example
 
-```php
-// src/EventListener/PoliPageLogger.php
-namespace App\EventListener;
+The example app's `PoliPageLogger` logs each retry and each failure. Autoconfiguration registers its two methods from their `#[AsEventListener]` attribute:
 
-use PoliPage\Symfony\Event\PoliPageErrorEvent;
-use PoliPage\Symfony\Event\PoliPageRetryEvent;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
-
-final class PoliPageLogger
-{
-    public function __construct(private readonly LoggerInterface $logger) {}
-
-    #[AsEventListener]
-    public function onRetry(PoliPageRetryEvent $event): void
-    {
-        $this->logger->warning('Poli Page retry', [
-            'attempt' => $event->sdkEvent->attempt,
-            'delayMs' => $event->sdkEvent->delayMs,
-            'code' => $event->sdkEvent->reason->errorCode,
-        ]);
-    }
-
-    #[AsEventListener]
-    public function onError(PoliPageErrorEvent $event): void
-    {
-        $this->logger->error('Poli Page error', [
-            'code' => $event->exception->errorCode,
-            'requestId' => $event->exception->requestId,
-            'message' => $event->exception->getMessage(),
-        ]);
-    }
-}
-```
+<Code code={poliPageLogger} lang="php" title="example-app/src/EventListener/PoliPageLogger.php" />
 
 ## See also
 
