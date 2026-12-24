@@ -300,6 +300,8 @@ final class ExampleAppDemoTest extends TestCase
         $call = $this->call('POST', '/documents', self::renderResponses());
 
         self::assertSame('doc_1', json_decode($call['body'], true)['id'] ?? null, $call['body']);
+        // Read raw: decoded to an array, `{}` and `[]` are the same.
+        self::assertStringContainsString('"metadata":{}', $call['body']);
     }
 
     public function testGetAnswersTheDescriptorAsJsonToAFetch(): void
