@@ -140,7 +140,7 @@ final class ImplContractTest extends TestCase
                 $client->request(self::string($request['method'] ?? null, 'request.method'), self::string($request['path'] ?? null, 'request.path'));
                 $response = $client->getResponse();
                 // The browser's copy: it has already sent a streamed response, which cannot be sent twice.
-                $body = (string) $client->getInternalResponse()->getContent();
+                $body = $client->getInternalResponse()->getContent();
             } finally {
                 $kernel->shutdown();
             }
