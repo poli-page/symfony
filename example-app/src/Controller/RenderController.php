@@ -82,12 +82,9 @@ final class RenderController
         return new JsonResponse([
             // `id` is the key the demo page reads to unlock the calls that need a stored document.
             'id' => $descriptor->documentId,
-            'documentId' => $descriptor->documentId,
-            'pageCount' => $descriptor->pageCount,
-            'sizeBytes' => $descriptor->sizeBytes,
-            'environment' => $descriptor->environment,
-            'expiresAt' => $descriptor->expiresAt,
-            'presignedPdfUrl' => $descriptor->presignedPdfUrl,
+            // The descriptor's public properties; its metadata is a wrapper around the values.
+            ...get_object_vars($descriptor),
+            'metadata' => (object) $descriptor->metadata->toArray(),
         ]);
     }
 

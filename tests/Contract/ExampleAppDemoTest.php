@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
+use Composer\InstalledVersions;
 use FilesystemIterator;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PoliPage\Internal\Version;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -198,12 +200,25 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame('Symfony', $manifest['framework']);
         self::assertSame('poli-page/sdk', $manifest['package']);
-        // The SDK is required from sdk-php's main at the commit named in sdk.pin: `dev-main#<commit>`.
         self::assertSame(ltrim((string) preg_replace('/#.*$/', '', $composer['require']['poli-page/sdk']), '^~'), $manifest['version']);
-        $pin = 'dev-main#'.trim((string) file_get_contents(self::APP.'/../sdk.pin'));
-        self::assertSame($pin, $composer['require']['poli-page/sdk']);
-        self::assertSame($pin, json_decode((string) file_get_contents(self::APP.'/../composer.json'), true)['require']['poli-page/sdk']);
         self::assertSame('https://poli-page.github.io/symfony/', $manifest['docs']);
+    }
+
+    /**
+     * The SDK comes from sdk-php's repository, at the commit named in sdk.pin,
+     * under the version that commit carries: `dev-main#<commit> as X.Y.Z`.
+     */
+    public function testTheSdkIsInstalledFromThePinnedCommit(): void
+    {
+        $sha = trim((string) file_get_contents(self::APP.'/../sdk.pin'));
+        self::assertSame($sha, InstalledVersions::getReference('poli-page/sdk'));
+
+        $pin = 'dev-main#'.$sha.' as '.Version::VERSION;
+        foreach (['/../composer.json', '/composer.json'] as $manifest) {
+            $composer = json_decode((string) file_get_contents(self::APP.$manifest), true);
+            self::assertSame($pin, $composer['require']['poli-page/sdk'], $manifest);
+            self::assertContains(['type' => 'vcs', 'url' => 'https://github.com/poli-page/sdk-php'], $composer['repositories'] ?? [], $manifest);
+        }
     }
 
     /**
@@ -349,8 +364,8 @@ final class ExampleAppDemoTest extends TestCase
         self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
         $body = json_decode($call['body'], true);
         self::assertSame('a.b.c', $body['jws'] ?? null, $call['body']);
-        self::assertSame('available', $body['state'] ?? null, $call['body']);
-        self::assertSame(str_repeat('a', 64), $body['pdfSha256'] ?? null, $call['body']);
+        self::assertSame('available', $body['proof']['document']['state'] ?? null, $call['body']);
+        self::assertSame(str_repeat('a', 64), $body['proof']['hashes']['pdfSha256'] ?? null, $call['body']);
         self::assertSame('/v1/documents/doc_1/proof', $call['requests'][0]['target']);
     }
 
@@ -365,7 +380,6 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
         $body = json_decode($call['body'], true);
-        self::assertSame($hash, $body['sha256'] ?? null, $call['body']);
         self::assertSame('doc_1', $body['matches'][0]['documentId'] ?? null, $call['body']);
         self::assertSame(['sha256' => $hash], json_decode($call['requests'][1]['body'], true));
     }
@@ -392,7 +406,7 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
         $body = json_decode($call['body'], true);
-        self::assertSame('api-key', $body['mode'] ?? null, $call['body']);
+        self::assertSame('api-key', $body['auth']['mode'] ?? null, $call['body']);
         self::assertSame('Billing', $body['key']['name'] ?? null, $call['body']);
         self::assertSame('acme', $body['org']['slug'] ?? null, $call['body']);
         self::assertSame('/v1/me', $call['requests'][0]['target']);
@@ -404,7 +418,7 @@ final class ExampleAppDemoTest extends TestCase
             ['status' => 200, 'json' => ['thumbnails' => [['page' => 1, 'width' => 240, 'height' => 340, 'contentType' => 'image/png', 'data' => 'AAAA']]]],
         ]);
 
-        self::assertSame('AAAA', json_decode($call['body'], true)['thumbnails'][0]['data'] ?? null, $call['body']);
+        self::assertSame('AAAA', json_decode($call['body'], true)[0]['data'] ?? null, $call['body']);
     }
 
     /**
