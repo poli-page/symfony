@@ -1,0 +1,3 @@
+services:
+    App\Tests\FakeHttpClient:
+        public: true

@@ -27,21 +27,37 @@ trait BootsExampleApp
             $loader->addPsr4('App\\', __DIR__.'/../../example-app/src/');
             break;
         }
-        if (null === self::$varDir) {
-            self::$varDir = sys_get_temp_dir().'/poli-contract-symfony-'.bin2hex(random_bytes(6));
-            register_shutdown_function(static fn () => self::removeDir((string) self::$varDir));
-        }
-        // The cache and logs of the run stay out of example-app/var.
-        foreach (['APP_CACHE_DIR' => '/cache', 'APP_BUILD_DIR' => '/build', 'APP_SHARE_DIR' => '/share', 'APP_LOG_DIR' => '/log'] as $name => $sub) {
-            $_SERVER[$name] = self::$varDir.$sub;
+        foreach (self::varDirs() as $name => $dir) {
+            $_SERVER[$name] = $dir;
         }
         // example-app/.env sets APP_SECRET; nothing here loads .env files.
         $_SERVER['APP_SECRET'] ??= 'contract-test';
 
-        $kernel = new Kernel('test', false);
+        // Not `test`: there the app answers the SDK with its own fake HTTP client.
+        $kernel = new Kernel('prod', false);
         $kernel->boot();
 
         return $kernel;
+    }
+
+    /**
+     * The env vars that keep the cache and logs of the run out of example-app/var.
+     *
+     * @return array<string, string>
+     */
+    private static function varDirs(): array
+    {
+        if (null === self::$varDir) {
+            self::$varDir = sys_get_temp_dir().'/poli-contract-symfony-'.bin2hex(random_bytes(6));
+            register_shutdown_function(static fn () => self::removeDir((string) self::$varDir));
+        }
+
+        return [
+            'APP_CACHE_DIR' => self::$varDir.'/cache',
+            'APP_BUILD_DIR' => self::$varDir.'/build',
+            'APP_SHARE_DIR' => self::$varDir.'/share',
+            'APP_LOG_DIR' => self::$varDir.'/log',
+        ];
     }
 
     private function setEnv(string $name, string $value): void

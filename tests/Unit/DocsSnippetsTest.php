@@ -27,8 +27,8 @@ final class DocsSnippetsTest extends TestCase
     public static function pagesWithoutInlinePhp(): iterable
     {
         yield 'README' => ['README.md'];
-        foreach (['concepts/client-access', 'concepts/responses', 'getting-started/install', 'getting-started/quick-start', 'production/errors'] as $page) {
-            yield $page => [self::PAGES.'/'.$page.'.mdx'];
+        foreach (self::pages() as $page) {
+            yield $page => [self::PAGES.'/'.$page];
         }
     }
 
@@ -51,15 +51,14 @@ final class DocsSnippetsTest extends TestCase
             yield 'README.md: '.$file => [$file, null];
         }
 
-        $pages = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::ROOT.'/'.self::PAGES, FilesystemIterator::SKIP_DOTS));
-        foreach ($pages as $page) {
-            $source = (string) file_get_contents($page->getPathname());
+        foreach (self::pages() as $page) {
+            $source = self::read(self::PAGES.'/'.$page);
             preg_match_all('/^import (\w+) from \'@example\/([^\']+)\?raw\';$/m', $source, $imports, \PREG_SET_ORDER);
             foreach ($imports as [, $name, $file]) {
-                yield $page->getBasename().': '.$file => [$file, null];
+                yield $page.': '.$file => [$file, null];
                 preg_match_all('/region\('.$name.', \'([\w-]+)\'\)/', $source, $regions);
                 foreach ($regions[1] as $region) {
-                    yield $page->getBasename().': '.$file.' '.$region => [$file, $region];
+                    yield $page.': '.$file.' '.$region => [$file, $region];
                 }
             }
         }
@@ -75,6 +74,21 @@ final class DocsSnippetsTest extends TestCase
                 self::read('example-app/'.$file),
             );
         }
+    }
+
+    /**
+     * @return list<string> the docs pages, relative to the pages folder
+     */
+    private static function pages(): array
+    {
+        $root = self::ROOT.'/'.self::PAGES;
+        $pages = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $page) {
+            $pages[] = substr($page->getPathname(), \strlen($root) + 1);
+        }
+        sort($pages);
+
+        return $pages;
     }
 
     private static function read(string $path): string
