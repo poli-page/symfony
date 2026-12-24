@@ -26,10 +26,12 @@ use Throwable;
  * Every impl case must pass: `testEveryCasePassed` compares the ids that passed
  * with the contract's. Without POLI_CONTRACT the tests fail.
  *
- * The contract repo's `check-consumer.py manifest`, downloaded at the commit
+ * The contract repo's `check-consumer.py`, downloaded at the commit
  * api-contract.pin names, checks that the calls of the app's demo manifest are
- * the contract's `implDemo`, plus renderToFile and the error one, both ways.
- * It needs python3 and network access.
+ * the contract's `implDemo`, plus renderToFile and the error one, both ways
+ * (`manifest`), and that the README and the docs site name every `implDemo`
+ * route and the CHANGELOG announces a moved pin (`docs`). It needs python3 and
+ * network access.
  */
 final class ImplContractTest extends TestCase
 {
@@ -38,7 +40,9 @@ final class ImplContractTest extends TestCase
 
     private const FORMAT_VERSION = 4;
 
-    private const MANIFEST = __DIR__.'/../../example-app/public/demo-manifest.json';
+    private const ROOT = __DIR__.'/../..';
+
+    private const MANIFEST = self::ROOT.'/example-app/public/demo-manifest.json';
 
     private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
 
@@ -120,7 +124,14 @@ final class ImplContractTest extends TestCase
 
     public function testTheDemoManifestHoldsExactlyTheContractsDemoRoutes(): void
     {
-        self::assertSame([0, ''], self::checkManifest(self::MANIFEST));
+        self::assertSame([0, ''], self::checkConsumer('manifest', self::MANIFEST));
+    }
+
+    public function testTheDocsCoverEveryDemoRoute(): void
+    {
+        self::fetchHistory();
+
+        self::assertSame([0, ''], self::checkConsumer('docs'));
     }
 
     public function testAnExtraDemoRouteFailsTheManifestCheck(): void
@@ -130,7 +141,7 @@ final class ImplContractTest extends TestCase
         $extended = (string) tempnam(sys_get_temp_dir(), 'poli-manifest-');
         file_put_contents($extended, json_encode($manifest, \JSON_THROW_ON_ERROR));
         try {
-            $result = self::checkManifest($extended);
+            $result = self::checkConsumer('manifest', $extended);
         } finally {
             unlink($extended);
         }
@@ -168,14 +179,29 @@ final class ImplContractTest extends TestCase
     }
 
     /**
-     * @return array{int, string} the exit code of `check-consumer.py manifest` and what it printed
+     * The docs check reads the last release from the tags and the history, and
+     * CI's checkout holds one commit and no tag.
      */
-    private static function checkManifest(string $manifest): array
+    private static function fetchHistory(): void
     {
-        $commit = strtok((string) file_get_contents(__DIR__.'/../../api-contract.pin'), ' ');
+        $git = 'git -C '.escapeshellarg(self::ROOT);
+        if ('true' !== exec($git.' rev-parse --is-shallow-repository')) {
+            return;
+        }
+        // --force: on a tag push, the checkout's own copy of the tag differs from the remote's.
+        exec($git.' fetch --quiet --unshallow --tags --force origin "$('.$git.' rev-parse HEAD)" 2>&1', $output, $status);
+        self::assertSame(0, $status, implode("\n", $output));
+    }
+
+    /**
+     * @return array{int, string} the exit code of `check-consumer.py`, run from the repo root, and what it printed
+     */
+    private static function checkConsumer(string ...$arguments): array
+    {
+        $commit = strtok((string) file_get_contents(self::ROOT.'/api-contract.pin'), ' ');
         $url = 'https://raw.githubusercontent.com/poli-page/api-contract/'.$commit.'/check-consumer.py';
         $script = self::$checkScript ??= self::download($url);
-        $process = proc_open(['python3', '-', 'manifest', $manifest], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
+        $process = proc_open(['python3', '-', ...array_values($arguments)], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, self::ROOT);
         if (!is_resource($process) || !is_resource($pipes[0] ?? null) || !is_resource($pipes[1] ?? null)) {
             throw new RuntimeException('Cannot start python3');
         }

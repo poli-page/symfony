@@ -3,6 +3,9 @@ title: Install
 description: Install poli-page/symfony with Composer, register the bundle and set POLI_PAGE_API_KEY.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import bundles from '@example/config/bundles.php?raw';
+
 `poli-page/symfony` is published on Packagist. It wraps the [Poli Page PHP SDK](https://packagist.org/packages/poli-page/sdk), which Composer installs with it (see the requirements below for the `main` branch), and adds an autowireable client, a response factory, a console command, Symfony events and an exception listener.
 
 ## Requirements
@@ -44,14 +47,9 @@ The bundle only requires a non-empty `api_key`. A value that does not match the 
 
 ## Register the bundle
 
-Add the bundle to `config/bundles.php`:
+Add the bundle to `config/bundles.php`, as the example app does:
 
-```php
-return [
-    // ...
-    PoliPage\Symfony\PoliPageBundle::class => ['all' => true],
-];
-```
+<Code code={bundles} lang="php" title="example-app/config/bundles.php" />
 
 Then create `config/packages/poli_page.yaml`:
 

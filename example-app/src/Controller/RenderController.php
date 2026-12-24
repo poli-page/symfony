@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+// #region imports
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 use PoliPage\Symfony\Http\PoliPageResponseFactory;
@@ -15,11 +16,13 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
 use function PoliPage\renderToFile;
+// #endregion imports
 
 // Why: Symfony before 7.3 does not make a class with #[Route] methods a controller service.
 #[AsController]
 final class RenderController
 {
+    // #region pdf
     public function __construct(
         private readonly PoliPage $poliPage,
         private readonly PoliPageResponseFactory $factory,
@@ -39,7 +42,9 @@ final class RenderController
 
         return $this->factory->bytes($pdf, $input->template.'.pdf');
     }
+    // #endregion pdf
 
+    // #region stream
     /**
      * Demo step 2: render->pdfStream() — get a PSR-7 stream of PDF bytes.
      */
@@ -51,6 +56,7 @@ final class RenderController
 
         return $this->factory->stream($stream, $input->template.'-streamed.pdf');
     }
+    // #endregion stream
 
     /**
      * Demo step 3: renderToFile() — stream the PDF straight to disk, memory-bounded.
@@ -99,6 +105,7 @@ final class RenderController
         return $this->factory->preview($result);
     }
 
+    // #region input
     /**
      * The demo's input: the query's `project`, `template` and `name` (the
      * `data.name` field), each defaulting when absent or empty.
@@ -118,4 +125,5 @@ final class RenderController
 
         return '' === $value ? $default : $value;
     }
+    // #endregion input
 }

@@ -51,6 +51,8 @@ The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `
 | 3. `renderToFile()` | `bin/console app:demo:render-to-file` |
 | (bundle smoke test) | `bin/console poli-page:render --project=getting-started --template=welcome --data='{"name":"World"}'` |
 
+`app:demo:render-to-file` catches the SDK's exceptions, prints the reason and exits with status 1.
+
 ## Quick smoke (no browser)
 
 ```bash
@@ -62,6 +64,7 @@ If you see a styled welcome PDF, the bundle + SDK + your API key all work end-to
 
 ## Architecture notes
 
+- The bundle's README and docs pages take their PHP code from this app; the `// #region` comments mark what a page shows.
 - `bootstrap.php` (required by both `public/index.php` and `bin/console` **before** `vendor/autoload_runtime.php`) loads the repo-root `.env`. It deliberately does not include `vendor/autoload.php` — pre-loading the autoloader breaks Symfony Runtime's first-call detection and the kernel silently never boots. There's a `// Why:` comment in the file; preserve it.
 - `src/Controller/DemoController.php` answers `/` with `public/poli-demo/index.html` and `/demo-manifest.json` with `public/demo-manifest.json`, verbatim via `file_get_contents` (the web server serves the files of `public/poli-demo/` itself). No Twig dependency, no template compilation.
-- The demo routes live in `src/Controller/RenderController.php` and `src/Controller/DocumentController.php`. The interactive demo UI calls them via `fetch()` — it does not duplicate any SDK logic.
+- The demo routes live in `src/Controller/RenderController.php`, `src/Controller/DocumentController.php` and `src/Controller/AccountController.php`. The interactive demo UI calls them via `fetch()` — it does not duplicate any SDK logic.

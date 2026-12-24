@@ -3,6 +3,10 @@ title: Errors
 description: How SDK errors reach a Symfony app, what the built-in exception listener answers, and how to handle them yourself.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import renderToFileCommand from '@example/src/Command/RenderToFileCommand.php?raw';
+import { region } from '../../../snippet.js';
+
 Every failure the SDK throws is a `PoliPage\PoliPageException`, with an `errorCode`, an optional `status` and an optional `requestId`. The bundle registers a `kernel.exception` listener, so an exception your code does not catch becomes a JSON answer instead of a generic `500` error page.
 
 ## The error
@@ -56,30 +60,11 @@ Without the listener, Symfony treats the exception like any other. Catch the exc
 
 ## Example
 
-```php
-// src/Controller/InvoiceController.php
-use PoliPage\Exception\AuthenticationException;
-use PoliPage\Exception\BadRequestException;
-use PoliPage\Exception\ConnectionException;
-use PoliPage\Exception\RateLimitException;
-use PoliPage\PoliPageException;
-use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpKernel\Exception\HttpException;
+The listener answers HTTP requests only, so a console command catches for itself. The example app's `app:demo:render-to-file` command catches by family, and `PoliPageException` last:
 
-try {
-    $pdf = $this->poliPage->render->pdf($input);
-} catch (AuthenticationException $e) {
-    throw new HttpException(500, 'Poli Page credentials rejected.', $e);
-} catch (RateLimitException $e) {
-    return new JsonResponse(['error' => 'Try again shortly.'], 503);
-} catch (BadRequestException $e) {
-    return new JsonResponse(['error' => $e->getMessage()], 422);
-} catch (ConnectionException $e) {
-    throw new HttpException(502, 'Poli Page is unreachable.', $e);
-} catch (PoliPageException $e) {
-    throw new HttpException(500, 'Poli Page failed.', $e);
-}
-```
+<Code code={region(renderToFileCommand, 'imports') + '\n\n' + region(renderToFileCommand, 'catch')} lang="php" title="example-app/src/Command/RenderToFileCommand.php" />
+
+In a controller, catch the same classes in the same order, and return a `Response` (for example a `JsonResponse` with status `503` for a `RateLimitException`) from each `catch`: it replaces the listener's answer for that route.
 
 ## See also
 

@@ -44,14 +44,7 @@ This bundle wires the Poli Page PHP SDK into Symfony's container, EventDispatche
 composer require poli-page/symfony
 ```
 
-Register the bundle in `config/bundles.php`:
-
-```php
-return [
-    // ...
-    PoliPage\Symfony\PoliPageBundle::class => ['all' => true],
-];
-```
+Register the bundle: add `PoliPage\Symfony\PoliPageBundle::class => ['all' => true],` to the array of `config/bundles.php`, as the example app's [`config/bundles.php`](example-app/config/bundles.php) does.
 
 Create `config/packages/poli_page.yaml` (every option is listed under [Configuration](#configuration)):
 
@@ -88,36 +81,7 @@ bin/console poli-page:render \
 
 ## Quick start
 
-```php
-// src/Controller/InvoiceController.php
-namespace App\Controller;
-
-use PoliPage\PoliPage;
-use PoliPage\RenderInput;
-use PoliPage\Symfony\Http\PoliPageResponseFactory;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Attribute\Route;
-
-final class InvoiceController
-{
-    public function __construct(
-        private readonly PoliPage $poliPage,
-        private readonly PoliPageResponseFactory $factory,
-    ) {}
-
-    #[Route('/invoice/{id}', methods: ['GET'])]
-    public function show(string $id): Response
-    {
-        $pdf = $this->poliPage->render->pdf(new RenderInput(
-            project: 'invoices',
-            template: 'default',
-            data: ['invoice_id' => $id],
-        ));
-
-        return $this->factory->bytes($pdf, "invoice-{$id}.pdf");
-    }
-}
-```
+Type-hint `PoliPage\PoliPage` and `PoliPage\Symfony\Http\PoliPageResponseFactory` in a controller's constructor, render with `$poliPage->render->pdf(new PoliPage\RenderInput(...))` and return `$factory->bytes($pdf, $filename)`. The example app's [`RenderController`](example-app/src/Controller/RenderController.php) does this for `GET /render/pdf`, and the [quick start page](https://poli-page.github.io/symfony/getting-started/quick-start/) walks through it.
 
 ## Configuration
 
@@ -195,36 +159,27 @@ The SDK throws `PoliPage\PoliPageException` (or a subclass). Catch them in your 
 - **Network / transport** — `PoliPage\Exception\ConnectionException` (includes `TimeoutException`). Connection failure, DNS, TLS, or timeout.
 - **Invalid response** — `PoliPage\Exception\InvalidResponseException`. A 2xx whose body is not JSON, usually from a proxy or captive portal; never retried.
 
-```php
-use PoliPage\Exception\AuthenticationException;
-use PoliPage\Exception\BadRequestException;
-use PoliPage\Exception\ConnectionException;
-use PoliPage\Exception\RateLimitException;
-use PoliPage\PoliPageException;
-
-try {
-    $pdf = $this->poliPage->render->pdf($input);
-} catch (AuthenticationException $e) {
-    // re-check POLI_PAGE_API_KEY
-    throw $e;
-} catch (RateLimitException $e) {
-    // honour $e->retryAfter
-    throw $e;
-} catch (BadRequestException $e) {
-    // template/data rejected — surface $e->errorCode to the user
-    throw $e;
-} catch (ConnectionException $e) {
-    // network/timeout — safe to retry the whole request
-    throw $e;
-} catch (PoliPageException $e) {
-    // anything else from the SDK
-    throw $e;
-}
-```
+The listener does not cover console commands. The example app's [`RenderToFileCommand`](example-app/src/Command/RenderToFileCommand.php) shows the `try`/`catch`.
 
 ## Example app
 
-A runnable Symfony 7 app exercising every public method of the SDK lives in [`example-app/`](example-app/). It exposes an interactive dashboard at `http://127.0.0.1:8000/` with one button per SDK feature, plus the underlying JSON / PDF routes for scripted use (`GET /render/pdf`, `GET /documents/{id}`, `GET /errors/not-found`, …).
+A runnable Symfony 7 app exercising every public method of the SDK lives in [`example-app/`](example-app/). It exposes an interactive dashboard at `http://127.0.0.1:8000/` with one button per SDK feature, plus the underlying JSON / PDF routes for scripted use:
+
+| Method | Route | SDK call |
+| --- | --- | --- |
+| `GET` | `/render/pdf` | `render->pdf()` |
+| `GET` | `/render/stream` | `render->pdfStream()` |
+| `POST` | `/render/file` | `renderToFile()` |
+| `GET` | `/render/preview` | `render->preview()` |
+| `POST` | `/documents` | `render->document()` |
+| `GET` | `/documents/{id}` | `documents->get()` |
+| `GET` | `/documents/{id}/thumbnails` | `documents->thumbnails()` |
+| `GET` | `/documents/{id}/preview` | `documents->preview()` |
+| `GET` | `/documents/{id}/proof` | `documents->proof()` |
+| `GET` | `/documents/{id}/verify` | `documents->verify()` |
+| `DELETE` | `/documents/{id}` | `documents->delete()` |
+| `GET` | `/me` | `auth->whoami()` |
+| `GET` | `/errors/not-found` | `render->pdf()` of a template that does not exist |
 
 ```bash
 cd example-app
@@ -258,7 +213,7 @@ POLI_CONTRACT=/path/to/contract.json vendor/bin/phpunit --testsuite=contract
 
 Every `impl.*` case must pass, and there is no skip list. Without `POLI_CONTRACT`, `ImplContractTest` fails, so a plain `vendor/bin/phpunit` needs it too (`composer test` runs the unit tests only).
 
-The demo manifest check also needs `python3` and network access: it downloads `check-consumer.py` at the commit in `api-contract.pin`, even when `POLI_CONTRACT` points at another version.
+The demo manifest and docs checks also need `python3` and network access: they run `check-consumer.py`, downloaded at the commit in `api-contract.pin`, even when `POLI_CONTRACT` points at another version. The docs check requires the README and the docs site to name every demo route, and a CHANGELOG "Unreleased" entry once the pin has moved since the last release (a version section not tagged yet counts, so a release PR passes). It reads the release tags, so in a shallow clone the test first fetches the full history.
 
 ## License
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
+use App\Kernel;
+use Closure;
 use Composer\InstalledVersions;
 use FilesystemIterator;
 use LogicException;
@@ -13,7 +15,10 @@ use PoliPage\Internal\Version;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -122,6 +127,38 @@ final class ExampleAppDemoTest extends TestCase
         self::assertSame(404, $call['response']->getStatusCode());
         self::assertSame('TEMPLATE_NOT_FOUND', json_decode($call['body'], true)['code'] ?? null, $call['body']);
         self::assertSame('does-not-exist', json_decode($call['requests'][0]['body'], true)['template']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int, string}> the mock API's answer to each attempt, the attempts, the message
+     */
+    public static function commandErrors(): iterable
+    {
+        $error = static fn (int $status, string $code): array => ['status' => $status, 'headers' => ['Retry-After' => '0'], 'json' => ['error' => $code, 'detail' => 'detail of '.$code]];
+
+        yield 'bad key' => [$error(401, 'INVALID_API_KEY'), 1, 'check POLI_PAGE_API_KEY'];
+        yield 'rate limit' => [$error(429, 'RATE_LIMIT_EXCEEDED'), 3, 'try again shortly'];
+        yield 'rejected data' => [$error(400, 'VALIDATION_ERROR'), 1, 'Template or data rejected: detail of VALIDATION_ERROR'];
+        yield 'no answer' => [['fault' => 'drop'], 3, 'Poli Page is unreachable'];
+        yield 'any other error' => [$error(404, 'TEMPLATE_NOT_FOUND'), 1, 'TEMPLATE_NOT_FOUND: detail of TEMPLATE_NOT_FOUND'];
+    }
+
+    /**
+     * @param array<string, mixed> $answer
+     */
+    #[DataProvider('commandErrors')]
+    public function testTheRenderToFileCommandReportsAnSdkError(array $answer, int $attempts, string $message): void
+    {
+        [[$status, $display], $requests] = $this->againstMockApi(array_fill(0, $attempts, $answer), static function (Kernel $kernel): array {
+            $command = new CommandTester((new Application($kernel))->find('app:demo:render-to-file'));
+
+            return [$command->execute([]), $command->getDisplay()];
+        });
+
+        self::assertSame(Command::FAILURE, $status);
+        // The error block wraps long lines.
+        self::assertStringContainsString($message, self::normalize($display));
+        self::assertCount($attempts, $requests);
     }
 
     /**
@@ -504,20 +541,40 @@ final class ExampleAppDemoTest extends TestCase
      */
     private function call(string $method, string $uri, array $responses, array $server = [], ?Request $request = null): array
     {
+        [[$response, $body], $requests] = $this->againstMockApi($responses, function (Kernel $kernel) use ($method, $uri, $server, $request): array {
+            if (null !== $request) {
+                $response = $kernel->handle($request);
+            } else {
+                $client = new KernelBrowser($kernel);
+                $client->request($method, $uri, server: $server);
+                $response = $client->getResponse();
+            }
+
+            return [$response, $this->body($response)];
+        });
+
+        return ['response' => $response, 'body' => $body, 'requests' => $requests];
+    }
+
+    /**
+     * Runs $run on the example app, booted against a mock API.
+     *
+     * @template T
+     *
+     * @param list<array<string, mixed>> $responses the mock API's answers, one per request
+     * @param Closure(Kernel): T         $run
+     *
+     * @return array{T, list<array{method: string, target: string, authorization: ?string, idempotencyKey: ?string, body: string}>} what $run returned, and the requests the mock API got
+     */
+    private function againstMockApi(array $responses, Closure $run): array
+    {
         $mock = new MockServer(json_decode(json_encode($responses, \JSON_THROW_ON_ERROR), false, 512, \JSON_THROW_ON_ERROR));
         try {
             $this->setEnv('POLI_PAGE_API_KEY', self::API_KEY);
             $this->setEnv('POLI_PAGE_BASE_URL', $mock->origin);
             $kernel = self::bootExampleApp();
             try {
-                if (null !== $request) {
-                    $response = $kernel->handle($request);
-                } else {
-                    $client = new KernelBrowser($kernel);
-                    $client->request($method, $uri, server: $server);
-                    $response = $client->getResponse();
-                }
-                $body = $this->body($response);
+                $result = $run($kernel);
             } finally {
                 $kernel->shutdown();
             }
@@ -526,7 +583,7 @@ final class ExampleAppDemoTest extends TestCase
         }
         self::assertSame([], $recording['problems'], 'The mock server could not answer as the case says');
 
-        return ['response' => $response, 'body' => $body, 'requests' => $recording['requests']];
+        return [$result, $recording['requests']];
     }
 
     private function body(Response $response): string
