@@ -9,7 +9,7 @@ description: Install poli-page/symfony with Composer, register the bundle and se
 
 - PHP 8.3 or later.
 - Symfony 6.4 LTS or 7.x.
-- `poli-page/sdk` `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit>`, API contract v0.26.0-dev.1); the released bundle 0.17.x requires 0.17.x and installs normally. Composer honours `dev-main` and the `#<commit>` reference only in the root package, so a project that installs the bundle from `main` must itself require `poli-page/sdk:dev-main#<commit of sdk.pin>` (or set `minimum-stability` to `dev`).
+- `poli-page/sdk` `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit> as 0.29.0` from sdk-php's repository, API contract v0.29.0-dev.6); the released bundle 0.17.x requires 0.17.x and installs normally. Composer honours `repositories`, `dev-main`, the `#<commit>` reference and the `as` alias only in the root package, so a project that installs the bundle from `main` must itself add the `vcs` repository `https://github.com/poli-page/sdk-php` and require `poli-page/sdk:dev-main#<commit of sdk.pin> as 0.29.0` (or set `minimum-stability` to `dev`).
 - A Poli Page API key from [app.poli.page](https://app.poli.page).
 
 CI runs the unit and contract tests on PHP 8.3 and 8.4, against Symfony 6.4 and 7.

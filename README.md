@@ -35,7 +35,7 @@ This bundle wires the Poli Page PHP SDK into Symfony's container, EventDispatche
 
 - PHP 8.3+
 - Symfony 6.4 LTS, 7.x or 8.x (8.x needs PHP 8.4+)
-- [`poli-page/sdk`](https://packagist.org/packages/poli-page/sdk) `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit>`, API contract v0.26.0-dev.1); the released bundle 0.17.x requires 0.17.x and installs normally. Composer honours `dev-main` and the `#<commit>` reference only in the root package, so a project that installs the bundle from `main` must itself require `poli-page/sdk:dev-main#<commit of sdk.pin>` (or set `minimum-stability` to `dev`)
+- [`poli-page/sdk`](https://packagist.org/packages/poli-page/sdk) `main` of sdk-php at the commit named in `sdk.pin` (`dev-main#<commit> as 0.29.0` from sdk-php's repository, API contract v0.29.0-dev.6); the released bundle 0.17.x requires 0.17.x and installs normally. Composer honours `repositories`, `dev-main`, the `#<commit>` reference and the `as` alias only in the root package, so a project that installs the bundle from `main` must itself add the `vcs` repository `https://github.com/poli-page/sdk-php` and require `poli-page/sdk:dev-main#<commit of sdk.pin> as 0.29.0` (or set `minimum-stability` to `dev`)
 - A Poli Page API key from [app.poli.page](https://app.poli.page)
 
 ## Install
@@ -256,7 +256,7 @@ composer ci            # php-cs-fixer, PHPStan and the unit tests
 POLI_CONTRACT=/path/to/contract.json vendor/bin/phpunit --testsuite=contract
 ```
 
-Without `POLI_CONTRACT` the suite is skipped (it fails when `CI` is set). A case that must fail for now goes in `tests/contract-skip.json` with its reason.
+Every `impl.*` case must pass, and there is no skip list. Without `POLI_CONTRACT`, `ImplContractTest` fails, so a plain `vendor/bin/phpunit` needs it too (`composer test` runs the unit tests only).
 
 ## License
 

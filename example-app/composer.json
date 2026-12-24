@@ -9,11 +9,12 @@
         "symfony/runtime": "^7.0 || ^8.0",
         "symfony/yaml": "^7.0 || ^8.0",
         "poli-page/symfony": "@dev",
-        "poli-page/sdk": "dev-main#72de9cdde7fcbcc3d43f0973f7f83926892cd06a",
+        "poli-page/sdk": "dev-main#5e72e3807b9a1f2a08b45aeeed792a4b2fcd1df5 as 0.29.0",
         "symfony/dotenv": "^7.0 || ^8.0"
     },
     "repositories": [
-        { "type": "path", "url": "../", "options": { "symlink": true, "versions": { "poli-page/symfony": "0.17.0" } } }
+        { "type": "path", "url": "../", "options": { "symlink": true, "versions": { "poli-page/symfony": "0.17.0" } } },
+        { "type": "vcs", "url": "https://github.com/poli-page/sdk-php" }
     ],
     "config": {
         "allow-plugins": {

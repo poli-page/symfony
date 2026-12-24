@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace PoliPage\Symfony\Tests\Contract;
 
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\SkippedTest;
 use PHPUnit\Framework\TestCase;
 use PoliPage\Symfony\Tests\RestoresGlobalHandlers;
 use RuntimeException;
 use stdClass;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -22,15 +22,16 @@ use Throwable;
  * (the app's `poli_page.base_url`), the request goes through the
  * framework's KernelBrowser, and the app's answer and the SDK's requests are
  * compared with `expect`. The SDK keeps its default retry settings.
+ *
+ * Every impl case must pass: `testEveryCasePassed` compares the ids that passed
+ * with the contract's. Without POLI_CONTRACT the tests fail.
  */
 final class ImplContractTest extends TestCase
 {
     use BootsExampleApp;
     use RestoresGlobalHandlers;
 
-    private const SKIP_LIST = __DIR__.'/../contract-skip.json';
-
-    private const FORMAT_VERSION = 2;
+    private const FORMAT_VERSION = 4;
 
     private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
 
@@ -38,12 +39,15 @@ final class ImplContractTest extends TestCase
 
     private const REQUEST_FIELDS = ['method', 'path'];
 
-    private const EXPECT_FIELDS = ['status', 'location', 'contentType', 'json', 'requests'];
+    private const EXPECT_FIELDS = ['status', 'location', 'contentType', 'json', 'text', 'base64', 'requests'];
 
     private const EXPECTED_REQUEST_FIELDS = ['method', 'path', 'auth', 'idempotencyKey', 'json'];
 
-    /** @var array{cases: array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>, skip: array<string, string>}|null */
+    /** @var array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>|null */
     private static ?array $contract = null;
+
+    /** @var list<string> the ids of the cases that passed */
+    private static array $passed = [];
 
     /**
      * @return iterable<string, array{string}>
@@ -51,7 +55,7 @@ final class ImplContractTest extends TestCase
     public static function implCases(): iterable
     {
         try {
-            $ids = array_keys(self::contract()['cases']);
+            $ids = array_keys(self::contract());
         } catch (Throwable) {
             // The test reports why: a missing POLI_CONTRACT, or an invalid contract.
             yield 'contract.json' => [''];
@@ -66,28 +70,54 @@ final class ImplContractTest extends TestCase
     #[DataProvider('implCases')]
     public function testImplCase(string $id): void
     {
-        if (false === getenv('POLI_CONTRACT') || '' === getenv('POLI_CONTRACT')) {
-            $message = 'POLI_CONTRACT is not set: point it at the contract.json of poli-page/api-contract';
-            if (false !== getenv('CI') && '' !== getenv('CI')) {
-                self::fail($message.' (required in CI).');
-            }
-            self::markTestSkipped($message.'.');
-        }
-        $contract = self::contract();
-        $case = $contract['cases'][$id] ?? throw new RuntimeException('No impl case '.$id);
-        $skipReason = $contract['skip'][$id] ?? null;
+        $case = self::contract()[$id] ?? throw new RuntimeException('No impl case '.$id);
+        $this->runCase($case['assoc'], $case['responses']);
+        self::$passed[] = $id;
+    }
 
+    /**
+     * Declared after testImplCase, which PHPUnit runs first: a case that failed,
+     * was skipped or was never yielded fails here.
+     */
+    public function testEveryCasePassed(): void
+    {
+        self::assertEveryCasePassed(array_keys(self::contract()), self::$passed);
+    }
+
+    public function testACaseThatDidNotPassFailsThePassedIdCheck(): void
+    {
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessage('passed case ids');
+
+        self::assertEveryCasePassed(['a', 'b'], ['a']);
+    }
+
+    public function testAMissingContractFails(): void
+    {
+        $this->setEnv('POLI_CONTRACT', '');
+        self::$contract = null;
         try {
-            $this->runCase($case['assoc'], $case['responses']);
+            $this->testImplCase('contract.json');
+            $thrown = null;
         } catch (Throwable $e) {
-            if (null !== $skipReason) {
-                self::markTestSkipped(\sprintf('contract-skip.json: %s (fails with: %s)', $skipReason, $e->getMessage()));
-            }
-            throw $e;
+            $thrown = $e;
         }
-        if (null !== $skipReason) {
-            self::fail(\sprintf('%s passes: remove it from contract-skip.json', $id));
-        }
+
+        self::assertNotNull($thrown);
+        // A skip is a Throwable too, and would leave the run green.
+        self::assertNotInstanceOf(SkippedTest::class, $thrown);
+        self::assertStringContainsString('POLI_CONTRACT is not set', $thrown->getMessage());
+    }
+
+    /**
+     * @param list<string> $ids    the contract's impl case ids
+     * @param list<string> $passed the ids of the cases that passed
+     */
+    private static function assertEveryCasePassed(array $ids, array $passed): void
+    {
+        sort($ids);
+        sort($passed);
+        self::assertSame($ids, $passed, 'passed case ids');
     }
 
     /**
@@ -109,7 +139,8 @@ final class ImplContractTest extends TestCase
                 $client = new KernelBrowser($kernel);
                 $client->request(self::string($request['method'] ?? null, 'request.method'), self::string($request['path'] ?? null, 'request.path'));
                 $response = $client->getResponse();
-                $body = self::body($response);
+                // The browser's copy: it has already sent a streamed response, which cannot be sent twice.
+                $body = $client->getInternalResponse()->getContent();
             } finally {
                 $kernel->shutdown();
             }
@@ -134,6 +165,12 @@ final class ImplContractTest extends TestCase
             $json = json_decode($body, true);
             self::assertSame(\JSON_ERROR_NONE, json_last_error(), 'json: the body is not JSON'.$context);
             self::assertSame(self::sortKeys($expect['json']), self::sortKeys($json), 'json'.$context);
+        }
+        if (\array_key_exists('text', $expect)) {
+            self::assertSame($expect['text'], $body, 'text'.$context);
+        }
+        if (\array_key_exists('base64', $expect)) {
+            self::assertSame($expect['base64'], base64_encode($body), 'base64'.$context);
         }
         if (\array_key_exists('requests', $expect)) {
             self::assertRequests(self::list($expect['requests'], 'expect.requests'), $recording['requests']);
@@ -191,7 +228,7 @@ final class ImplContractTest extends TestCase
     }
 
     /**
-     * @return array{cases: array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>, skip: array<string, string>}
+     * @return array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>
      */
     private static function contract(): array
     {
@@ -199,13 +236,13 @@ final class ImplContractTest extends TestCase
     }
 
     /**
-     * @return array{cases: array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>, skip: array<string, string>}
+     * @return array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>
      */
     private static function readContract(): array
     {
         $path = getenv('POLI_CONTRACT');
         if (false === $path || '' === $path) {
-            throw new RuntimeException('POLI_CONTRACT is not set');
+            throw new RuntimeException('POLI_CONTRACT is not set: point it at the contract.json of poli-page/api-contract');
         }
         $text = @file_get_contents($path);
         if (false === $text) {
@@ -245,35 +282,7 @@ final class ImplContractTest extends TestCase
             throw new RuntimeException('contract.json has no "impl" case');
         }
 
-        $skipText = @file_get_contents(self::SKIP_LIST);
-        $skipList = false === $skipText ? null : json_decode($skipText, true);
-        if (!\is_array($skipList)) {
-            throw new RuntimeException('tests/contract-skip.json must be an object of case id to reason');
-        }
-        $skip = [];
-        foreach ($skipList as $id => $reason) {
-            if (!isset($impl[(string) $id])) {
-                throw new RuntimeException(\sprintf('tests/contract-skip.json lists "%s", which is not an impl case of the contract', $id));
-            }
-            if (!\is_string($reason) || '' === trim($reason)) {
-                throw new RuntimeException(\sprintf('tests/contract-skip.json: "%s" needs a reason', $id));
-            }
-            $skip[(string) $id] = $reason;
-        }
-
-        return ['cases' => $impl, 'skip' => $skip];
-    }
-
-    private static function body(Response $response): string
-    {
-        if ($response instanceof StreamedResponse) {
-            ob_start();
-            $response->sendContent();
-
-            return (string) ob_get_clean();
-        }
-
-        return (string) $response->getContent();
+        return $impl;
     }
 
     private static function substitute(mixed $value, string $origin): mixed

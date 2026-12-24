@@ -25,22 +25,6 @@ final class AccountController
     {
         $identity = $this->poliPage->auth->whoami();
 
-        return new JsonResponse([
-            'mode' => $identity->auth->mode,
-            'keyType' => $identity->auth->keyType,
-            'environment' => $identity->auth->environment,
-            'expiresAt' => $identity->auth->expiresAt,
-            'key' => null === $identity->key ? null : [
-                'id' => $identity->key->id,
-                'name' => $identity->key->name,
-                'preview' => $identity->key->preview,
-            ],
-            'org' => null === $identity->org ? null : [
-                'id' => $identity->org->id,
-                'slug' => $identity->org->slug,
-                'name' => $identity->org->name,
-                'tier' => $identity->org->tier,
-            ],
-        ], headers: ['Cache-Control' => 'private, no-store']);
+        return new JsonResponse($identity, headers: ['Cache-Control' => 'private, no-store']);
     }
 }

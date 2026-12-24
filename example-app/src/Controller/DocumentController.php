@@ -82,16 +82,7 @@ final class DocumentController
 
         $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));
 
-        return new JsonResponse([
-            'count' => \count($thumbnails),
-            'thumbnails' => array_map(static fn ($t) => [
-                'page' => $t->page,
-                'width' => $t->width,
-                'height' => $t->height,
-                'contentType' => $t->contentType,
-                'data' => $t->data,
-            ], $thumbnails),
-        ]);
+        return new JsonResponse($thumbnails);
     }
 
     /**
@@ -113,16 +104,8 @@ final class DocumentController
     public function proof(string $id): JsonResponse
     {
         $result = $this->poliPage->documents->proof($id);
-        $proof = $result->proof;
 
-        return new JsonResponse([
-            'jws' => $result->jws,
-            'state' => $proof->document->state,
-            'pdfSha256' => $proof->hashes->pdfSha256,
-            'dataSha256' => $proof->hashes->dataSha256,
-            'engineVersion' => $proof->engineVersion,
-            'issuedAt' => $proof->iat,
-        ], headers: ['Cache-Control' => 'private, no-store']);
+        return new JsonResponse($result, headers: ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -139,17 +122,7 @@ final class DocumentController
 
         $result = $this->poliPage->documents->verify($descriptor->sha256);
 
-        return new JsonResponse([
-            'sha256' => $descriptor->sha256,
-            'matches' => array_map(static fn ($m) => [
-                'documentId' => $m->documentId,
-                'state' => $m->state,
-                'environment' => $m->environment,
-                'projectSlug' => $m->projectSlug,
-                'templateSlug' => $m->templateSlug,
-                'createdAt' => $m->createdAt,
-            ], $result->matches),
-        ], headers: ['Cache-Control' => 'private, no-store']);
+        return new JsonResponse($result, headers: ['Cache-Control' => 'private, no-store']);
     }
 
     /**
