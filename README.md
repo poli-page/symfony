@@ -258,6 +258,8 @@ POLI_CONTRACT=/path/to/contract.json vendor/bin/phpunit --testsuite=contract
 
 Every `impl.*` case must pass, and there is no skip list. Without `POLI_CONTRACT`, `ImplContractTest` fails, so a plain `vendor/bin/phpunit` needs it too (`composer test` runs the unit tests only).
 
+The demo manifest check also needs `python3` and network access: it downloads `check-consumer.py` at the commit in `api-contract.pin`, even when `POLI_CONTRACT` points at another version.
+
 ## License
 
 Released under the [MIT License](LICENSE).

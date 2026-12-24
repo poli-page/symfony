@@ -25,6 +25,11 @@ use Throwable;
  *
  * Every impl case must pass: `testEveryCasePassed` compares the ids that passed
  * with the contract's. Without POLI_CONTRACT the tests fail.
+ *
+ * The contract repo's `check-consumer.py manifest`, downloaded at the commit
+ * api-contract.pin names, checks that the calls of the app's demo manifest are
+ * the contract's `implDemo`, plus renderToFile and the error one, both ways.
+ * It needs python3 and network access.
  */
 final class ImplContractTest extends TestCase
 {
@@ -32,6 +37,8 @@ final class ImplContractTest extends TestCase
     use RestoresGlobalHandlers;
 
     private const FORMAT_VERSION = 4;
+
+    private const MANIFEST = __DIR__.'/../../example-app/public/demo-manifest.json';
 
     private const API_KEY = 'pp_sandbox_0123456789abcdef0123456789abcdef';
 
@@ -45,6 +52,8 @@ final class ImplContractTest extends TestCase
 
     /** @var array<string, array{assoc: array<string, mixed>, responses: list<mixed>}>|null */
     private static ?array $contract = null;
+
+    private static ?string $checkScript = null;
 
     /** @var list<string> the ids of the cases that passed */
     private static array $passed = [];
@@ -107,6 +116,90 @@ final class ImplContractTest extends TestCase
         // A skip is a Throwable too, and would leave the run green.
         self::assertNotInstanceOf(SkippedTest::class, $thrown);
         self::assertStringContainsString('POLI_CONTRACT is not set', $thrown->getMessage());
+    }
+
+    public function testTheDemoManifestHoldsExactlyTheContractsDemoRoutes(): void
+    {
+        self::assertSame([0, ''], self::checkManifest(self::MANIFEST));
+    }
+
+    public function testAnExtraDemoRouteFailsTheManifestCheck(): void
+    {
+        $manifest = self::object(json_decode((string) file_get_contents(self::MANIFEST), true, 512, \JSON_THROW_ON_ERROR), 'manifest');
+        $manifest['calls'] = [...self::list($manifest['calls'] ?? null, 'calls'), ['call' => 'documents->list()', 'method' => 'GET', 'route' => '/documents']];
+        $extended = (string) tempnam(sys_get_temp_dir(), 'poli-manifest-');
+        file_put_contents($extended, json_encode($manifest, \JSON_THROW_ON_ERROR));
+        try {
+            $result = self::checkManifest($extended);
+        } finally {
+            unlink($extended);
+        }
+
+        self::assertSame([1, $extended.": not in the contract: documents->list() GET /documents\n"], $result);
+    }
+
+    public function testAFailedScriptDownloadIsRetried(): void
+    {
+        $mock = new MockServer([(object) ['status' => 503], (object) ['status' => 200, 'text' => 'the script']]);
+        try {
+            $script = self::download($mock->origin.'/check-consumer.py');
+        } finally {
+            $recording = $mock->stop();
+        }
+
+        self::assertSame('the script', $script);
+        self::assertCount(2, $recording['requests']);
+    }
+
+    public function testAScriptDownloadThatKeepsFailingSaysWhy(): void
+    {
+        $mock = new MockServer(array_fill(0, 3, (object) ['status' => 404]));
+        try {
+            self::download($mock->origin.'/check-consumer.py');
+            $message = '';
+        } catch (RuntimeException $e) {
+            $message = $e->getMessage();
+        } finally {
+            $recording = $mock->stop();
+        }
+
+        self::assertStringContainsString('404', $message);
+        self::assertCount(3, $recording['requests']);
+    }
+
+    /**
+     * @return array{int, string} the exit code of `check-consumer.py manifest` and what it printed
+     */
+    private static function checkManifest(string $manifest): array
+    {
+        $commit = strtok((string) file_get_contents(__DIR__.'/../../api-contract.pin'), ' ');
+        $url = 'https://raw.githubusercontent.com/poli-page/api-contract/'.$commit.'/check-consumer.py';
+        $script = self::$checkScript ??= self::download($url);
+        $process = proc_open(['python3', '-', 'manifest', $manifest], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
+        if (!is_resource($process) || !is_resource($pipes[0] ?? null) || !is_resource($pipes[1] ?? null)) {
+            throw new RuntimeException('Cannot start python3');
+        }
+        fwrite($pipes[0], $script);
+        fclose($pipes[0]);
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        return [proc_close($process), $output];
+    }
+
+    private static function download(string $url): string
+    {
+        for ($attempt = 1;; ++$attempt) {
+            error_clear_last();
+            $content = @file_get_contents($url);
+            if (false !== $content) {
+                return $content;
+            }
+            if (3 === $attempt) {
+                throw new RuntimeException('Cannot download '.$url.': '.(error_get_last()['message'] ?? 'unknown error'));
+            }
+            sleep($attempt);
+        }
     }
 
     /**
