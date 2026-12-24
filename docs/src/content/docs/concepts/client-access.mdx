@@ -25,7 +25,7 @@ Use the id `poli_page.client` where autowiring does not apply, for example in a 
 ```yaml
 # config/services.yaml
 services:
-    App\Billing\InvoiceRenderer:
+    App\Command\RenderToFileCommand:
         arguments:
             $client: '@poli_page.client'
 ```
