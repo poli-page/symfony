@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+// #region command
+// #region imports
 use PoliPage\Exception\AuthenticationException;
 use PoliPage\Exception\BadRequestException;
 use PoliPage\Exception\ConnectionException;
@@ -18,13 +20,13 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 use function PoliPage\renderToFile;
+// #endregion imports
 
 /**
  * Demo step 3: the renderToFile() free function from src/render_to_file.php.
  * In an `app:` namespace to avoid colliding with the bundle's own
  * poli-page:render command.
  */
-// #region command
 #[AsCommand(name: 'app:demo:render-to-file', description: 'Demo of the free renderToFile() helper from the SDK.')]
 final class RenderToFileCommand extends Command
 {

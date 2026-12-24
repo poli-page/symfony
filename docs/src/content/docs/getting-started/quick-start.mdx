@@ -45,7 +45,7 @@ The repository's [`example-app/`](https://github.com/poli-page/symfony/tree/main
 
 The example app's `RenderController` answers `GET /render/pdf`. Its constructor autowires the client and the factory:
 
-<Code code={region(renderController, 'pdf')} lang="php" title="example-app/src/Controller/RenderController.php" />
+<Code code={region(renderController, 'imports') + '\n\n' + region(renderController, 'pdf')} lang="php" title="example-app/src/Controller/RenderController.php" />
 
 `input()` builds the `RenderInput` from the query's `project`, `template` and `name`, each with a default:
 

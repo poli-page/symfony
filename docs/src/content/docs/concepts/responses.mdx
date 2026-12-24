@@ -41,11 +41,11 @@ The factory rewinds a seekable stream and reads the first chunk before it return
 
 The example app's controllers autowire the factory as `$this->factory`. `GET /render/stream` streams the PDF:
 
-<Code code={region(renderController, 'stream')} lang="php" title="example-app/src/Controller/RenderController.php" />
+<Code code={region(renderController, 'imports') + '\n\n' + region(renderController, 'stream')} lang="php" title="example-app/src/Controller/RenderController.php" />
 
 `GET /documents/{id}` redirects a browser to the stored document, and answers its descriptor as JSON to other clients:
 
-<Code code={region(documentController, 'redirect')} lang="php" title="example-app/src/Controller/DocumentController.php" />
+<Code code={region(documentController, 'imports') + '\n\n' + region(documentController, 'redirect')} lang="php" title="example-app/src/Controller/DocumentController.php" />
 
 `GET /documents/{id}/preview` answers its HTML:
 

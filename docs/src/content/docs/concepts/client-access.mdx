@@ -8,11 +8,11 @@ import accountController from '@example/src/Controller/AccountController.php?raw
 import renderToFileCommand from '@example/src/Command/RenderToFileCommand.php?raw';
 import { region } from '../../../snippet.js';
 
-The bundle registers one SDK client, `PoliPage\PoliPage`, as the public service `poli_page.client`, aliased under its class name. The client exposes `render` and `documents` as public properties, and every access path below returns that same instance, built from the `poli_page` config.
+The bundle registers one SDK client, `PoliPage\PoliPage`, as the public service `poli_page.client`, aliased under its class name. The client exposes `render`, `documents` and `auth` as public properties, and every access path below returns that same instance, built from the `poli_page` config.
 
 ## Autowiring
 
-Type-hint `PoliPage\PoliPage` in a controller, command, message handler or any service the container builds, then use `$poliPage->render` and `$poliPage->documents`:
+Type-hint `PoliPage\PoliPage` in a controller, command, message handler or any service the container builds, then use `$poliPage->render`, `$poliPage->documents` and `$poliPage->auth`:
 
 <Code code={accountController} lang="php" title="example-app/src/Controller/AccountController.php" />
 

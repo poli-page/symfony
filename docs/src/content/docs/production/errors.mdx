@@ -62,9 +62,9 @@ Without the listener, Symfony treats the exception like any other. Catch the exc
 
 The listener answers HTTP requests only, so a console command catches for itself. The example app's `app:demo:render-to-file` command catches by family, and `PoliPageException` last:
 
-<Code code={region(renderToFileCommand, 'catch')} lang="php" title="example-app/src/Command/RenderToFileCommand.php" />
+<Code code={region(renderToFileCommand, 'imports') + '\n\n' + region(renderToFileCommand, 'catch')} lang="php" title="example-app/src/Command/RenderToFileCommand.php" />
 
-In a controller, the same `try`/`catch` replaces the listener's answer for one route.
+In a controller, catch the same classes in the same order, and return a `Response` (for example a `JsonResponse` with status `503` for a `RateLimitException`) from each `catch`: it replaces the listener's answer for that route.
 
 ## See also
 

@@ -81,7 +81,7 @@ bin/console poli-page:render \
 
 ## Quick start
 
-Type-hint `PoliPage\PoliPage` and `PoliPage\Symfony\Http\PoliPageResponseFactory` in a controller's constructor, render with `$poliPage->render->pdf(new RenderInput(...))` and return `$factory->bytes($pdf, $filename)`. The example app's [`RenderController`](example-app/src/Controller/RenderController.php) does this for `GET /render/pdf`, and the [quick start page](https://poli-page.github.io/symfony/getting-started/quick-start/) walks through it.
+Type-hint `PoliPage\PoliPage` and `PoliPage\Symfony\Http\PoliPageResponseFactory` in a controller's constructor, render with `$poliPage->render->pdf(new PoliPage\RenderInput(...))` and return `$factory->bytes($pdf, $filename)`. The example app's [`RenderController`](example-app/src/Controller/RenderController.php) does this for `GET /render/pdf`, and the [quick start page](https://poli-page.github.io/symfony/getting-started/quick-start/) walks through it.
 
 ## Configuration
 
@@ -213,7 +213,7 @@ POLI_CONTRACT=/path/to/contract.json vendor/bin/phpunit --testsuite=contract
 
 Every `impl.*` case must pass, and there is no skip list. Without `POLI_CONTRACT`, `ImplContractTest` fails, so a plain `vendor/bin/phpunit` needs it too (`composer test` runs the unit tests only).
 
-The demo manifest and docs checks also need `python3` and network access: they run `check-consumer.py`, downloaded at the commit in `api-contract.pin`, even when `POLI_CONTRACT` points at another version. The docs check requires the README and the docs site to name every demo route, and a CHANGELOG "Unreleased" entry once the pin has moved since the last release. It reads the release tags, so in a shallow clone the test first fetches the full history.
+The demo manifest and docs checks also need `python3` and network access: they run `check-consumer.py`, downloaded at the commit in `api-contract.pin`, even when `POLI_CONTRACT` points at another version. The docs check requires the README and the docs site to name every demo route, and a CHANGELOG "Unreleased" entry once the pin has moved since the last release (a version section not tagged yet counts, so a release PR passes). It reads the release tags, so in a shallow clone the test first fetches the full history.
 
 ## License
 

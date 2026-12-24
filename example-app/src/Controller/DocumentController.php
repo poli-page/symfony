@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+// #region imports
 use PoliPage\PoliPage;
 use PoliPage\RenderInput;
 use PoliPage\Symfony\Http\PoliPageResponseFactory;
@@ -13,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
+// #endregion imports
 
 // Why: Symfony before 7.3 does not make a class with #[Route] methods a controller service.
 #[AsController]
