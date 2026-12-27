@@ -244,11 +244,13 @@ final class ExampleAppDemoTest extends TestCase
     /**
      * The SDK comes from sdk-php's repository, at the commit named in sdk.pin,
      * under the version that commit carries: `dev-main#<commit> as X.Y.Z`.
+     * api-contract.pin is that commit's own.
      */
     public function testTheSdkIsInstalledFromThePinnedCommit(): void
     {
         $sha = trim((string) file_get_contents(self::APP.'/../sdk.pin'));
         self::assertSame($sha, InstalledVersions::getReference('poli-page/sdk'));
+        self::assertFileEquals(InstalledVersions::getInstallPath('poli-page/sdk').'/api-contract.pin', self::APP.'/../api-contract.pin');
 
         $pin = 'dev-main#'.$sha.' as '.Version::VERSION;
         foreach (['/../composer.json', '/composer.json'] as $manifest) {
