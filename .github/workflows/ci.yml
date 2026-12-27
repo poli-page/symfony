@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
   pull_request:
-    branches: [main]
+    branches: [main, 'release/**']
   workflow_dispatch:
   # release.yml runs this whole workflow as the gate before the Packagist
   # publish, so a release can never be approved on a commit CI would reject.
