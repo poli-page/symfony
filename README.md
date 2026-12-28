@@ -163,7 +163,7 @@ The listener does not cover console commands. The example app's [`RenderToFileCo
 
 ## Example app
 
-A runnable Symfony 7 app exercising every public method of the SDK lives in [`example-app/`](example-app/). It exposes an interactive dashboard at `http://127.0.0.1:8000/` with one button per SDK feature, plus the underlying JSON / PDF routes for scripted use:
+A runnable Symfony 7 or 8 app exercising every public method of the SDK lives in [`example-app/`](example-app/). It exposes an interactive dashboard at `http://127.0.0.1:8000/` with one button per SDK feature, plus the underlying JSON / PDF routes for scripted use:
 
 | Method | Route | SDK call |
 | --- | --- | --- |

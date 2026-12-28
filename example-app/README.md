@@ -1,6 +1,6 @@
 # `poli-page/symfony` example app
 
-Minimal Symfony 7 app demonstrating every public method of the Poli Page PHP SDK through the Symfony bundle. Its routes and commands follow the steps of the SDK's canonical demo ([`examples/demo.php`](https://github.com/poli-page/sdk-php/blob/main/examples/demo.php)) and add calls that the demo does not have.
+Minimal Symfony 7 or 8 app demonstrating every public method of the Poli Page PHP SDK through the Symfony bundle. Its routes and commands follow the steps of the SDK's canonical demo ([`examples/demo.php`](https://github.com/poli-page/sdk-php/blob/main/examples/demo.php)) and add calls that the demo does not have.
 
 ## Setup
 
