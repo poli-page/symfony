@@ -166,7 +166,7 @@ final class ImplContractTest extends TestCase
     {
         $mock = new MockServer(array_fill(0, 3, (object) ['status' => 404]));
         try {
-            self::download($mock->origin.'/check-consumer.py');
+            self::download($mock->origin.'/check-consumer.py', 3);
             $message = '';
         } catch (RuntimeException $e) {
             $message = $e->getMessage();
@@ -213,7 +213,7 @@ final class ImplContractTest extends TestCase
         return [proc_close($process), $output];
     }
 
-    private static function download(string $url): string
+    private static function download(string $url, int $attempts = 12): string
     {
         for ($attempt = 1;; ++$attempt) {
             error_clear_last();
@@ -221,7 +221,7 @@ final class ImplContractTest extends TestCase
             if (false !== $content) {
                 return $content;
             }
-            if (12 === $attempt) {
+            if ($attempts === $attempt) {
                 throw new RuntimeException('Cannot download '.$url.': '.(error_get_last()['message'] ?? 'unknown error'));
             }
             sleep($attempt);
