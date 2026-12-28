@@ -1,6 +1,6 @@
 # `poli-page/symfony` example app
 
-Minimal Symfony 7 app demonstrating every public method of the Poli Page PHP SDK through the Symfony bundle. Each route or command corresponds 1:1 to a step in the SDK's canonical demo ([`examples/demo.php`](https://github.com/poli-page/sdk-php/blob/main/examples/demo.php)).
+Minimal Symfony 7 or 8 app demonstrating every public method of the Poli Page PHP SDK through the Symfony bundle. Its routes and commands follow the steps of the SDK's canonical demo ([`examples/demo.php`](https://github.com/poli-page/sdk-php/blob/main/examples/demo.php)) and add calls that the demo does not have.
 
 ## Setup
 
@@ -21,28 +21,31 @@ symfony serve
 
 Open **http://127.0.0.1:8000/**: the shared Poli Page demo page (light and Midnight themes). Pick a call in the left column, edit its fields (`project`, `template`, `name`, or the thumbnail `width` and `format`), run it, and read the real code of its handler next to the result.
 
-- **Render**: `render->pdf()`, `render->pdfStream()` and `renderToFile()`.
-- **Documents**: store a document first; until then the calls that need one read "Needs a stored document". Get, Preview, Thumbnails and Delete follow, and Delete locks them again.
-- **Errors**: renders the template `does-not-exist` and shows the `404 TEMPLATE_NOT_FOUND` payload (`code`, `status`, `message`, `requestId`).
+The calls are grouped into Render, Documents and Errors. Store a document first: until then the calls that need one read "Needs a stored document", and Delete locks them again. Errors renders the template `does-not-exist` and shows the `404 TEMPLATE_NOT_FOUND` payload (`code`, `status`, `message`, `requestId`). Every SDK method is described in the [PHP SDK documentation](https://poli-page.github.io/sdk-php/).
 
 The page lists its calls from `public/demo-manifest.json`; each `code` there is copied from the handler's source, and `tests/Contract/ExampleAppDemoTest.php` checks it. The page itself (`public/poli-demo/`) is vendored, with a `STAMP.json` of the sha256 of each file; it is never edited here. The console commands are not on the page (a browser can't shell out): see Commands below.
 
 If you'd rather drive the routes manually (curl, scripts, integration tests), the JSON / PDF endpoints below are unchanged and still respond.
 
-## Routes (mirror SDK demo steps 1, 2, 4–9)
+## Routes
 
-| SDK demo step | URL | What it does |
+| Demo step | URL | What it does |
 |---|---|---|
 | 1. `render->pdf()` | `GET /render/pdf` | Returns the PDF as `application/pdf`. |
 | 2. `render->pdfStream()` | `GET /render/stream` | Same PDF but via PSR-7 stream + `StreamedResponse`. |
+| 3. `renderToFile()` | `POST /render/file` | Writes the PDF to `var/poli-page/welcome.pdf`, returns its `path` and `sizeBytes` as JSON. |
 | 4. `render->document()` | `POST /documents` | Stores the document, returns its whole descriptor as JSON (`documentId`, `pageCount`, `metadata`, …), plus `id`. |
+| 4b. `render->preview()` | `GET /render/preview` | The rendered HTML, without storing a document. |
 | 5. `documents->get(id)` | `GET /documents/{id}` | The descriptor as JSON (`id`, `documentId`, `presignedPdfUrl`, …); a client that sends no `Accept` header or asks for `text/html` (a browser navigation) gets a 302 to the presigned PDF URL instead. |
 | 6. `documents->thumbnails(id)` | `GET /documents/{id}/thumbnails` | Page thumbnails as a JSON array, each with its base64 `data`. |
 | 7. `documents->preview(id)` | `GET /documents/{id}/preview` | Stored document's HTML preview. |
+| 7b. `documents->proof(id)` | `GET /documents/{id}/proof` | The signed proof of the document's generation, as JSON. The SDK does not check its JWS signature. |
+| 7c. `documents->verify(sha256)` | `GET /documents/{id}/verify` | Looks up the stored documents whose PDF has this document's SHA-256. A document with no recorded hash answers `409`. |
 | 8. `documents->delete(id)` | `DELETE /documents/{id}` | Soft-delete, `204 No Content`. |
 | 9. Error handling | `GET /errors/not-found` | Renders `getting-started` / `does-not-exist`. The bundle's exception listener answers `404` with the error's `toPayload()` body: `code` (`TEMPLATE_NOT_FOUND`), `message`, `status` and `requestId`. |
+| 10. `auth->whoami()` | `GET /me` | The API key's authentication, the key and its organization, as JSON. |
 
-The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`), an empty value meaning the default; a value out of range answers `400` with a JSON body (`code`, `message`, `status`, like the other errors). The PDF routes name the download after the template (`<template>.pdf`).
+The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`, `GET /render/preview`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`), an empty value meaning the default; a value out of range answers `400` with a JSON body (`code`, `message`, `status`, like the other errors). The PDF routes name the download after the template (`<template>.pdf`).
 
 ## Commands
 
