@@ -221,7 +221,7 @@ final class ImplContractTest extends TestCase
             if (false !== $content) {
                 return $content;
             }
-            if (3 === $attempt) {
+            if (12 === $attempt) {
                 throw new RuntimeException('Cannot download '.$url.': '.(error_get_last()['message'] ?? 'unknown error'));
             }
             sleep($attempt);
