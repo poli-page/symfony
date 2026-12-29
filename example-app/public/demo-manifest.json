@@ -140,7 +140,7 @@
 			"method": "GET",
 			"route": "/errors/not-found",
 			"fields": [],
-			"code": "$pdf = $this->poliPage->render->pdf(new RenderInput(\n    project: 'getting-started',\n    template: 'does-not-exist',\n    data: ['name' => 'Symfony'],\n));"
+			"code": "$pdf = $this->poliPage->render->pdf(new RenderInput(\n    project: 'getting-started',\n    template: 'does-not-exist',\n    data: [],\n));"
 		}
 	]
 }

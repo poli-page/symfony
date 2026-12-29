@@ -166,11 +166,11 @@ final class ExampleAppDemoTest extends TestCase
      */
     public static function thumbnailQueries(): iterable
     {
-        yield 'no parameter keeps the width' => ['', ['width' => 240]];
+        yield 'no parameter leaves the options to the API' => ['', []];
         yield 'width and format' => ['?width=600&format=webp', ['width' => 600, 'format' => 'webp']];
         yield 'lowest width' => ['?width=64&format=png', ['width' => 64, 'format' => 'png']];
         yield 'highest width' => ['?width=1200&format=jpeg', ['width' => 1200, 'format' => 'jpeg']];
-        yield 'empty parameters keep the defaults' => ['?width=&format=', ['width' => 240]];
+        yield 'empty parameters count as absent' => ['?width=&format=', []];
     }
 
     /**
@@ -185,29 +185,28 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
         self::assertSame('/v1/documents/doc_1/thumbnails', $call['requests'][0]['target']);
-        self::assertSame(['thumbnails' => $options], json_decode($call['requests'][0]['body'], true));
+        self::assertSame([] === $options ? [] : ['thumbnails' => $options], json_decode($call['requests'][0]['body'], true));
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, string}> the query, the message
      */
     public static function invalidThumbnailQueries(): iterable
     {
-        yield 'width below 64' => ['?width=63'];
-        yield 'width above 1200' => ['?width=1201'];
-        yield 'width not a number' => ['?width=wide'];
-        yield 'unknown format' => ['?format=gif'];
+        yield 'width below 64' => ['?width=63', 'width must be an integer from 64 to 1200'];
+        yield 'width above 1200' => ['?width=1201', 'width must be an integer from 64 to 1200'];
+        yield 'width not a number' => ['?width=wide', 'width must be an integer'];
+        yield 'unknown format' => ['?format=gif', 'format must be one of: png, jpeg, webp'];
     }
 
     #[DataProvider('invalidThumbnailQueries')]
-    public function testThumbnailsRejectAnInvalidQueryWithoutCallingTheApi(string $query): void
+    public function testThumbnailsRejectAnInvalidQueryWithoutCallingTheApi(string $query, string $message): void
     {
         $call = $this->call('GET', '/documents/doc_1/thumbnails'.$query, []);
 
         self::assertSame(400, $call['response']->getStatusCode(), $call['body']);
         self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
-        self::assertIsString(json_decode($call['body'], true)['message'] ?? null, $call['body']);
-        self::assertSame('BAD_REQUEST', json_decode($call['body'], true)['code'] ?? null, $call['body']);
+        self::assertSame(['code' => 'VALIDATION_ERROR', 'message' => $message, 'status' => 400, 'requestId' => null], json_decode($call['body'], true));
         self::assertSame([], $call['requests']);
     }
 
