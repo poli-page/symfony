@@ -9,7 +9,7 @@
         "symfony/runtime": "^7.0 || ^8.0",
         "symfony/yaml": "^7.0 || ^8.0",
         "poli-page/symfony": "@dev",
-        "poli-page/sdk": "dev-main#50f1dc66181d7eb79feed270374058add932eaa8 as 0.31.0",
+        "poli-page/sdk": "dev-main#e7049852971ebf1bdd8eb6f3ede5b685bab1c108 as 0.32.0",
         "symfony/dotenv": "^7.0 || ^8.0"
     },
     "require-dev": {

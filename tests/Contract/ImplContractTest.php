@@ -38,7 +38,7 @@ final class ImplContractTest extends TestCase
     use BootsExampleApp;
     use RestoresGlobalHandlers;
 
-    private const FORMAT_VERSION = 4;
+    private const FORMAT_VERSION = 6;
 
     private const ROOT = __DIR__.'/../..';
 

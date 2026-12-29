@@ -65,23 +65,26 @@ final class DocumentController
 
     /**
      * Demo step 6: documents->thumbnails(id, opts). The query's `width`
-     * (64 to 1200, default 240) and `format` (png, jpeg or webp, default: the
-     * API's) are passed on, an empty value meaning the default; a value out of
-     * range answers 400.
+     * (64 to 1200) and `format` (png, jpeg or webp) are passed on; an absent or
+     * empty value is not sent, so the API's default applies. An invalid value
+     * answers 400 VALIDATION_ERROR.
      */
     #[Route('/documents/{id}/thumbnails', name: 'document_thumbnails', methods: ['GET'])]
     public function thumbnails(string $id, Request $request): JsonResponse
     {
         // An empty value counts as absent, as in RenderController: a form sends empty fields.
         $rawWidth = $request->query->getString('width');
-        $width = '' === $rawWidth ? 240 : filter_var($rawWidth, \FILTER_VALIDATE_INT);
-        if (!\is_int($width) || $width < self::MIN_WIDTH || $width > self::MAX_WIDTH) {
-            return $this->badRequest(\sprintf('width must be an integer from %d to %d', self::MIN_WIDTH, self::MAX_WIDTH));
+        $width = '' === $rawWidth ? null : filter_var($rawWidth, \FILTER_VALIDATE_INT);
+        if (false === $width) {
+            return $this->validationError('width must be an integer');
+        }
+        if (null !== $width && ($width < self::MIN_WIDTH || $width > self::MAX_WIDTH)) {
+            return $this->validationError(\sprintf('width must be an integer from %d to %d', self::MIN_WIDTH, self::MAX_WIDTH));
         }
         $format = $request->query->getString('format');
         $format = '' === $format ? null : $format;
         if (null !== $format && !\in_array($format, self::FORMATS, true)) {
-            return $this->badRequest('format must be one of: '.implode(', ', self::FORMATS));
+            return $this->validationError('format must be one of: '.implode(', ', self::FORMATS));
         }
 
         $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));
@@ -153,14 +156,14 @@ final class DocumentController
         $pdf = $this->poliPage->render->pdf(new RenderInput(
             project: 'getting-started',
             template: 'does-not-exist',
-            data: ['name' => 'Symfony'],
+            data: [],
         ));
 
         return $this->factory->bytes($pdf, 'does-not-exist.pdf');
     }
 
-    private function badRequest(string $message): JsonResponse
+    private function validationError(string $message): JsonResponse
     {
-        return new JsonResponse(['code' => 'BAD_REQUEST', 'message' => $message, 'status' => Response::HTTP_BAD_REQUEST], Response::HTTP_BAD_REQUEST);
+        return new JsonResponse(['code' => 'VALIDATION_ERROR', 'message' => $message, 'status' => Response::HTTP_BAD_REQUEST, 'requestId' => null], Response::HTTP_BAD_REQUEST);
     }
 }
