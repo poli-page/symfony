@@ -185,7 +185,12 @@ final class ExampleAppDemoTest extends TestCase
 
         self::assertSame(200, $call['response']->getStatusCode(), $call['body']);
         self::assertSame('/v1/documents/doc_1/thumbnails', $call['requests'][0]['target']);
-        self::assertSame([] === $options ? [] : ['thumbnails' => $options], json_decode($call['requests'][0]['body'], true));
+        if ([] === $options) {
+            // Read raw: decoded to an array, `{}` and `[]` are the same.
+            self::assertSame('{}', $call['requests'][0]['body']);
+        } else {
+            self::assertSame(['thumbnails' => $options], json_decode($call['requests'][0]['body'], true));
+        }
     }
 
     /**
@@ -208,6 +213,16 @@ final class ExampleAppDemoTest extends TestCase
         self::assertStringStartsWith('application/json', (string) $call['response']->headers->get('Content-Type'));
         self::assertSame(['code' => 'VALIDATION_ERROR', 'message' => $message, 'status' => 400, 'requestId' => null], json_decode($call['body'], true));
         self::assertSame([], $call['requests']);
+    }
+
+    public function testTheNotFoundRouteSendsItsEmptyDataAsAnObject(): void
+    {
+        $call = $this->call('GET', '/errors/not-found', [
+            ['status' => 404, 'json' => ['error' => 'TEMPLATE_NOT_FOUND', 'detail' => 'Template "does-not-exist" not found', 'requestId' => 'req_404']],
+        ]);
+
+        // Read raw: decoded to an array, `{}` and `[]` are the same.
+        self::assertStringContainsString('"data":{}', $call['requests'][0]['body']);
     }
 
     public function testTheRootAnswersTheKitPage(): void
