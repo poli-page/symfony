@@ -134,6 +134,11 @@ final class ImplContractTest extends TestCase
         self::assertSame([0, ''], self::checkConsumer('docs'));
     }
 
+    public function testTheSdkPinAndTheContractPinNameTheSameContract(): void
+    {
+        self::assertSame([0, ''], self::checkConsumer('pins', '--sdk', 'poli-page/sdk-php'));
+    }
+
     public function testAnExtraDemoRouteFailsTheManifestCheck(): void
     {
         $manifest = self::object(json_decode((string) file_get_contents(self::MANIFEST), true, 512, \JSON_THROW_ON_ERROR), 'manifest');
