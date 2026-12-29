@@ -20,10 +20,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final class DocumentController
 {
-    private const MIN_WIDTH = 64;
-
-    private const MAX_WIDTH = 1200;
-
     private const FORMATS = ['png', 'jpeg', 'webp'];
 
     public function __construct(
@@ -65,9 +61,9 @@ final class DocumentController
 
     /**
      * Demo step 6: documents->thumbnails(id, opts). The query's `width`
-     * (64 to 1200) and `format` (png, jpeg or webp) are passed on; an absent or
+     * (an integer) and `format` (png, jpeg or webp) are passed on; an absent or
      * empty value is not sent, so the API's default applies. An invalid value
-     * answers 400 VALIDATION_ERROR.
+     * answers 400 VALIDATION_ERROR; the width's bounds are the API's to check.
      */
     #[Route('/documents/{id}/thumbnails', name: 'document_thumbnails', methods: ['GET'])]
     public function thumbnails(string $id, Request $request): JsonResponse
@@ -77,9 +73,6 @@ final class DocumentController
         $width = '' === $rawWidth ? null : filter_var($rawWidth, \FILTER_VALIDATE_INT);
         if (false === $width) {
             return $this->validationError('width must be an integer');
-        }
-        if (null !== $width && ($width < self::MIN_WIDTH || $width > self::MAX_WIDTH)) {
-            return $this->validationError(\sprintf('width must be an integer from %d to %d', self::MIN_WIDTH, self::MAX_WIDTH));
         }
         $format = $request->query->getString('format');
         $format = '' === $format ? null : $format;

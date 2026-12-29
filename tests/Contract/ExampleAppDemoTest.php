@@ -168,8 +168,8 @@ final class ExampleAppDemoTest extends TestCase
     {
         yield 'no parameter leaves the options to the API' => ['', []];
         yield 'width and format' => ['?width=600&format=webp', ['width' => 600, 'format' => 'webp']];
-        yield 'lowest width' => ['?width=64&format=png', ['width' => 64, 'format' => 'png']];
-        yield 'highest width' => ['?width=1200&format=jpeg', ['width' => 1200, 'format' => 'jpeg']];
+        yield 'width below the API bounds' => ['?width=1&format=png', ['width' => 1, 'format' => 'png']];
+        yield 'width above the API bounds' => ['?width=9999&format=jpeg', ['width' => 9999, 'format' => 'jpeg']];
         yield 'empty parameters count as absent' => ['?width=&format=', []];
     }
 
@@ -198,8 +198,6 @@ final class ExampleAppDemoTest extends TestCase
      */
     public static function invalidThumbnailQueries(): iterable
     {
-        yield 'width below 64' => ['?width=63', 'width must be an integer from 64 to 1200'];
-        yield 'width above 1200' => ['?width=1201', 'width must be an integer from 64 to 1200'];
         yield 'width not a number' => ['?width=wide', 'width must be an integer'];
         yield 'unknown format' => ['?format=gif', 'format must be one of: png, jpeg, webp'];
     }
