@@ -19,7 +19,7 @@ symfony serve
 
 ## Interactive demo (recommended)
 
-Open **http://127.0.0.1:8000/**: the shared Poli Page demo page (light and Midnight themes). Pick a call in the left column, edit its fields (`project`, `template`, `name`, or the thumbnail `width` and `format`), run it, and read the real code of its handler next to the result.
+Open **http://127.0.0.1:8000/**: the shared Poli Page demo page (light and Midnight themes). Pick a call in the left column, edit its fields (`project`, `template`, `name`, or the thumbnail `shortSide` and `format`), run it, and read the real code of its handler next to the result.
 
 The calls are grouped into Render, Documents and Errors. Store a document first: until then the calls that need one read "Needs a stored document", and Delete locks them again. Errors renders the template `does-not-exist` and shows the `404 TEMPLATE_NOT_FOUND` payload (`code`, `status`, `message`, `requestId`). Every SDK method is described in the [PHP SDK documentation](https://poli-page.github.io/sdk-php/).
 
@@ -45,7 +45,7 @@ If you'd rather drive the routes manually (curl, scripts, integration tests), th
 | 9. Error handling | `GET /errors/not-found` | Renders `getting-started` / `does-not-exist`. The bundle's exception listener answers `404` with the error's `toPayload()` body: `code` (`TEMPLATE_NOT_FOUND`), `message`, `status` and `requestId`. |
 | 10. `auth->whoami()` | `GET /me` | The API key's authentication, the key and its organization, as JSON. |
 
-The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`, `GET /render/preview`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `width` (an integer; the API checks its bounds) and `format` (`png`, `jpeg` or `webp`); an absent or empty value is not sent, so the API's default applies. An invalid value answers `400` with the JSON body of the other errors (`code` `VALIDATION_ERROR`, `message`, `status`, `requestId` `null`). The PDF routes name the download after the template (`<template>.pdf`).
+The render routes (`GET /render/pdf`, `GET /render/stream`, `POST /documents`, `POST /render/file`, `GET /render/preview`) read the optional query parameters `project`, `template` and `name` (the template's `data.name`), defaulting to `getting-started`, `welcome` and `SDK Demo`: `GET /render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload, `GET /render/pdf?name=Ada` renders for Ada. `GET /documents/{id}/thumbnails` reads `shortSide` (an integer, the short side of each page in pixels; the API checks its bounds) and `format` (`png`, `jpeg` or `webp`); an absent or empty value is not sent, so the API's default applies. An invalid value answers `400` with the JSON body of the other errors (`code` `VALIDATION_ERROR`, `message`, `status`, `requestId` `null`). The PDF routes name the download after the template (`<template>.pdf`).
 
 ## Commands
 
