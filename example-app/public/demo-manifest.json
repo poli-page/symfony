@@ -116,9 +116,9 @@
 			"call": "documents->thumbnails()",
 			"method": "GET",
 			"route": "/documents/{id}/thumbnails",
-			"fields": ["width", "format"],
+			"fields": ["shortSide", "format"],
 			"needsDocument": true,
-			"code": "$thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));"
+			"code": "$thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(shortSide: $shortSide, format: $format));"
 		},
 		{
 			"id": "documents-delete",

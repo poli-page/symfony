@@ -60,19 +60,19 @@ final class DocumentController
     // #endregion redirect
 
     /**
-     * Demo step 6: documents->thumbnails(id, opts). The query's `width`
+     * Demo step 6: documents->thumbnails(id, opts). The query's `shortSide`
      * (an integer) and `format` (png, jpeg or webp) are passed on; an absent or
      * empty value is not sent, so the API's default applies. An invalid value
-     * answers 400 VALIDATION_ERROR; the width's bounds are the API's to check.
+     * answers 400 VALIDATION_ERROR; the short side's bounds are the API's to check.
      */
     #[Route('/documents/{id}/thumbnails', name: 'document_thumbnails', methods: ['GET'])]
     public function thumbnails(string $id, Request $request): JsonResponse
     {
         // An empty value counts as absent, as in RenderController: a form sends empty fields.
-        $rawWidth = $request->query->getString('width');
-        $width = '' === $rawWidth ? null : filter_var($rawWidth, \FILTER_VALIDATE_INT);
-        if (false === $width) {
-            return $this->validationError('width must be an integer');
+        $rawShortSide = $request->query->getString('shortSide');
+        $shortSide = '' === $rawShortSide ? null : filter_var($rawShortSide, \FILTER_VALIDATE_INT);
+        if (false === $shortSide) {
+            return $this->validationError('shortSide must be an integer');
         }
         $format = $request->query->getString('format');
         $format = '' === $format ? null : $format;
@@ -80,7 +80,7 @@ final class DocumentController
             return $this->validationError('format must be one of: '.implode(', ', self::FORMATS));
         }
 
-        $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(width: $width, format: $format));
+        $thumbnails = $this->poliPage->documents->thumbnails($id, new ThumbnailOptions(shortSide: $shortSide, format: $format));
 
         return new JsonResponse($thumbnails);
     }

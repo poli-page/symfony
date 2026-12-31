@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * The demo routes of the example app take their input from the query: the
  * render routes read `project`, `template` and `name`, the thumbnails route
- * reads `width` and `format`. Each case runs the app through the framework's
+ * reads `shortSide` and `format`. Each case runs the app through the framework's
  * KernelBrowser against a local mock API (see ImplContractTest) and reads the
  * body the SDK sent to it.
  */
@@ -167,17 +167,18 @@ final class ExampleAppDemoTest extends TestCase
     public static function thumbnailQueries(): iterable
     {
         yield 'no parameter leaves the options to the API' => ['', []];
-        yield 'width and format' => ['?width=600&format=webp', ['width' => 600, 'format' => 'webp']];
-        yield 'width below the API bounds' => ['?width=1&format=png', ['width' => 1, 'format' => 'png']];
-        yield 'width above the API bounds' => ['?width=9999&format=jpeg', ['width' => 9999, 'format' => 'jpeg']];
-        yield 'empty parameters count as absent' => ['?width=&format=', []];
+        yield 'shortSide and format' => ['?shortSide=600&format=webp', ['shortSide' => 600, 'format' => 'webp']];
+        yield 'shortSide below the API bounds' => ['?shortSide=1&format=png', ['shortSide' => 1, 'format' => 'png']];
+        yield 'shortSide above the API bounds' => ['?shortSide=9999&format=jpeg', ['shortSide' => 9999, 'format' => 'jpeg']];
+        yield 'empty parameters count as absent' => ['?shortSide=&format=', []];
+        yield 'the deprecated width is not read' => ['?width=600', []];
     }
 
     /**
      * @param array<string, mixed> $options
      */
     #[DataProvider('thumbnailQueries')]
-    public function testThumbnailsPassWidthAndFormatToTheSdk(string $query, array $options): void
+    public function testThumbnailsPassShortSideAndFormatToTheSdk(string $query, array $options): void
     {
         $call = $this->call('GET', '/documents/doc_1/thumbnails'.$query, [
             ['status' => 200, 'json' => ['thumbnails' => [['page' => 1, 'width' => 240, 'height' => 340, 'contentType' => 'image/png', 'data' => 'AAAA']]]],
@@ -198,7 +199,7 @@ final class ExampleAppDemoTest extends TestCase
      */
     public static function invalidThumbnailQueries(): iterable
     {
-        yield 'width not a number' => ['?width=wide', 'width must be an integer'];
+        yield 'shortSide not a number' => ['?shortSide=wide', 'shortSide must be an integer'];
         yield 'unknown format' => ['?format=gif', 'format must be one of: png, jpeg, webp'];
     }
 
