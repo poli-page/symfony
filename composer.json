@@ -19,7 +19,7 @@
     "require": {
         "php": "^8.3",
         "nyholm/psr7": "^1.8",
-        "poli-page/sdk": "dev-main#8530cb34a0d45a2294e264ff78774fd68b4a1831 as 0.33.0",
+        "poli-page/sdk": "dev-main#bd9136bb8fcdbeb895656ea6698fd66f1a24e0d4 as 0.33.0",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "psr/http-message": "^1.1 || ^2.0",
